@@ -1,0 +1,253 @@
+{
+  "report": {
+    "date": "2026-12-01",
+    "market_bias": "Defensive",
+    "market_leader": "DXY",
+    "model": "gemini:gemini-3.5-flash",
+    "prompt_version": "v1.5"
+  },
+  "regime": {
+    "primary": "Defensive",
+    "secondary": "Liquidity Contraction",
+    "confidence": 75.0
+  },
+  "aggregate": {
+    "main_assets_average_bias": -14.2,
+    "decision": "WAIT",
+    "_source": "decision_engine"
+  },
+  "assets": {
+    "BTC": {
+      "tier": "P",
+      "price": 60444.01,
+      "bias": -29.0,
+      "confidence": 58.0,
+      "signal_quality": "NO TRADE",
+      "decision": "SIT_ON_HANDS",
+      "entry": null,
+      "stop": null,
+      "tp1": null,
+      "tp2": null,
+      "rr": null,
+      "probability": null,
+      "ev_r": null
+    },
+    "SP500": {
+      "tier": "P",
+      "price": 7387.25,
+      "bias": 13.0,
+      "confidence": 55.0,
+      "signal_quality": "NO TRADE",
+      "decision": "SIT_ON_HANDS",
+      "entry": null,
+      "stop": null,
+      "tp1": null,
+      "tp2": null,
+      "rr": null,
+      "probability": null,
+      "ev_r": null
+    },
+    "NASDAQ": {
+      "tier": "P",
+      "price": 27254.5,
+      "bias": 6.0,
+      "confidence": 52.0,
+      "signal_quality": "NO TRADE",
+      "decision": "SIT_ON_HANDS",
+      "entry": null,
+      "stop": null,
+      "tp1": null,
+      "tp2": null,
+      "rr": null,
+      "probability": null,
+      "ev_r": null
+    },
+    "GOLD": {
+      "tier": "P",
+      "price": 3674.5,
+      "bias": -69.0,
+      "confidence": 78.0,
+      "signal_quality": "NO TRADE",
+      "decision": "SIT_ON_HANDS",
+      "entry": null,
+      "stop": null,
+      "tp1": null,
+      "tp2": null,
+      "rr": null,
+      "probability": null,
+      "ev_r": null
+    },
+    "OIL": {
+      "tier": "P",
+      "price": 84.94,
+      "bias": 8.0,
+      "confidence": 50.0,
+      "signal_quality": "NO TRADE",
+      "decision": "SIT_ON_HANDS",
+      "entry": null,
+      "stop": null,
+      "tp1": null,
+      "tp2": null,
+      "rr": null,
+      "probability": null,
+      "ev_r": null
+    },
+    "DXY": {
+      "tier": "M",
+      "price": 104.394,
+      "bias": 61.0,
+      "confidence": 85.0,
+      "signal_quality": "A",
+      "decision": "WATCH",
+      "entry": null,
+      "stop": null,
+      "tp1": null,
+      "tp2": null,
+      "rr": null,
+      "probability": null,
+      "ev_r": null
+    },
+    "VIX": {
+      "tier": "M",
+      "price": 21.02,
+      "bias": 25.0,
+      "confidence": 70.0,
+      "signal_quality": "B",
+      "decision": "WATCH",
+      "entry": null,
+      "stop": null,
+      "tp1": null,
+      "tp2": null,
+      "rr": null,
+      "probability": null,
+      "ev_r": null
+    },
+    "US10Y": {
+      "tier": "M",
+      "price": 5.004,
+      "bias": 31.0,
+      "confidence": 75.0,
+      "signal_quality": "B",
+      "decision": "WATCH",
+      "entry": null,
+      "stop": null,
+      "tp1": null,
+      "tp2": null,
+      "rr": null,
+      "probability": null,
+      "ev_r": null
+    },
+    "ETH": {
+      "tier": "W",
+      "price": 1697.38,
+      "bias": -34.0,
+      "confidence": 55.0,
+      "signal_quality": "NO TRADE",
+      "decision": "SIT_ON_HANDS",
+      "entry": null,
+      "stop": null,
+      "tp1": null,
+      "tp2": null,
+      "rr": null,
+      "probability": null,
+      "ev_r": null
+    },
+    "SOL": {
+      "tier": "W",
+      "price": 72.92,
+      "bias": -38.0,
+      "confidence": 55.0,
+      "signal_quality": "NO TRADE",
+      "decision": "SIT_ON_HANDS",
+      "entry": null,
+      "stop": null,
+      "tp1": null,
+      "tp2": null,
+      "rr": null,
+      "probability": null,
+      "ev_r": null
+    },
+    "SILVER": {
+      "tier": "W",
+      "price": 43.98,
+      "bias": -51.0,
+      "confidence": 60.0,
+      "signal_quality": "NO TRADE",
+      "decision": "SIT_ON_HANDS",
+      "entry": null,
+      "stop": null,
+      "tp1": null,
+      "tp2": null,
+      "rr": null,
+      "probability": null,
+      "ev_r": null
+    },
+    "US02Y": {
+      "tier": "W",
+      "price": 4.832,
+      "bias": 0.0,
+      "confidence": 50.0,
+      "signal_quality": "NO TRADE",
+      "decision": "SIT_ON_HANDS",
+      "entry": null,
+      "stop": null,
+      "tp1": null,
+      "tp2": null,
+      "rr": null,
+      "probability": null,
+      "ev_r": null
+    }
+  },
+  "intermarket": {
+    "btc_vs_nasdaq": "Correlacion baja/inversa (-0.22); desacople por presion de apalancamiento propio en cripto.",
+    "dxy_vs_gold_btc": "DXY fuerte (104.39) manteniendo presion bajista estructural en Gold (-69) y BTC (-29).",
+    "vix_signal": "Curva VIX9D/VIX en 1.089 indica estres a corto plazo; limita expansion de multiples.",
+    "watchlist_signal": "Ratios Long/Short minoristas sobrecargados en alts (SOL 2.59) imponen riesgo de cascada."
+  },
+  "catalysts": [
+    "Subida de US10Y cruzando y consolidando el nivel clave de 5.004%",
+    "Vencimiento cercano de opciones BTC con Max Pain en 59500"
+  ],
+  "risks": [
+    "Inversion de curva de volatilidad corto plazo (VIX9D > VIX)",
+    "Acumulacion de posiciones largas minoristas en derivados cripto"
+  ],
+  "best_setup": {
+    "asset": "NONE",
+    "direction": "NONE",
+    "entry": null,
+    "sl": null,
+    "tp1": null,
+    "tp2": null,
+    "rr": null,
+    "probability": null,
+    "confidence": null,
+    "quality": "NO TRADE",
+    "ev_r": null
+  },
+  "no_trade_conditions": [
+    "Confidence general <60% en activos de riesgo",
+    "US10Y en 5.004% generando vientos en contra estructurales",
+    "Ausencia de confluencia y EV positivo en escenarios direccionales"
+  ],
+  "_schema": "rich",
+  "_decision_engine": {
+    "corrections": [
+      "report.model 'Quant-Analyst-v1.5' → 'gemini:gemini-3.5-flash' (modelo real)",
+      "BTC: decision 'SIT_ON_HANDS' → 'None'",
+      "SP500: decision 'SIT_ON_HANDS' → 'None'",
+      "NASDAQ: decision 'SIT_ON_HANDS' → 'None'",
+      "GOLD: decision 'SIT_ON_HANDS' → 'None'",
+      "OIL: decision 'SIT_ON_HANDS' → 'None'",
+      "DXY: decision 'WATCH' → 'None'",
+      "VIX: decision 'WATCH' → 'None'",
+      "US10Y: decision 'WATCH' → 'None'",
+      "ETH: decision 'SIT_ON_HANDS' → 'None'",
+      "SOL: decision 'SIT_ON_HANDS' → 'None'",
+      "SILVER: decision 'SIT_ON_HANDS' → 'None'",
+      "US02Y: decision 'SIT_ON_HANDS' → 'None'",
+      "aggregate: bias -14.2→-14.2, decision NO TRADE→WAIT"
+    ],
+    "applied_at": "2026-12-01T14:01:54.078549+00:00"
+  }
+}
