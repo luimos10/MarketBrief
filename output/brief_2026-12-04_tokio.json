@@ -1,0 +1,242 @@
+{
+  "report": {
+    "date": "2026-12-03",
+    "market_bias": "Mixed / Risk-Off Crypto",
+    "market_leader": "DXY",
+    "model": "gemini:gemini-2.5-flash",
+    "prompt_version": "v1.5"
+  },
+  "regime": {
+    "primary": "Liquidity Contraction",
+    "secondary": "Mixed Institutional",
+    "confidence": 65.0
+  },
+  "aggregate": {
+    "main_assets_average_bias": -7.4,
+    "decision": "WAIT",
+    "_source": "decision_engine"
+  },
+  "assets": {
+    "BTC": {
+      "tier": "P",
+      "price": 52793.98,
+      "bias": -34,
+      "confidence": 65.0,
+      "signal_quality": "B",
+      "decision": "NO TRADE",
+      "entry": null,
+      "stop": null,
+      "tp1": null,
+      "tp2": null,
+      "rr": null,
+      "probability": 40.0,
+      "ev_r": null
+    },
+    "SP500": {
+      "tier": "P",
+      "price": 7406.25,
+      "bias": 14,
+      "confidence": 60.0,
+      "signal_quality": "C",
+      "decision": "NO TRADE",
+      "entry": null,
+      "stop": null,
+      "tp1": null,
+      "tp2": null,
+      "rr": null,
+      "probability": 40.0,
+      "ev_r": null
+    },
+    "NASDAQ": {
+      "tier": "P",
+      "price": 27621.0,
+      "bias": 14,
+      "confidence": 60.0,
+      "signal_quality": "C",
+      "decision": "NO TRADE",
+      "entry": null,
+      "stop": null,
+      "tp1": null,
+      "tp2": null,
+      "rr": null,
+      "probability": 40.0,
+      "ev_r": null
+    },
+    "GOLD": {
+      "tier": "P",
+      "price": 3757.5,
+      "bias": -39,
+      "confidence": 60.0,
+      "signal_quality": "C",
+      "decision": "NO TRADE",
+      "entry": null,
+      "stop": null,
+      "tp1": null,
+      "tp2": null,
+      "rr": null,
+      "probability": 40.0,
+      "ev_r": null
+    },
+    "OIL": {
+      "tier": "P",
+      "price": 84.38,
+      "bias": 8,
+      "confidence": 60.0,
+      "signal_quality": "C",
+      "decision": "NO TRADE",
+      "entry": null,
+      "stop": null,
+      "tp1": null,
+      "tp2": null,
+      "rr": null,
+      "probability": 40.0,
+      "ev_r": null
+    },
+    "DXY": {
+      "tier": "M",
+      "price": 105.051,
+      "bias": 75,
+      "confidence": 80.0,
+      "signal_quality": "A",
+      "decision": "MONITOR",
+      "entry": null,
+      "stop": null,
+      "tp1": null,
+      "tp2": null,
+      "rr": null,
+      "probability": null,
+      "ev_r": null
+    },
+    "VIX": {
+      "tier": "M",
+      "price": 18.46,
+      "bias": 2,
+      "confidence": 60.0,
+      "signal_quality": "C",
+      "decision": "MONITOR",
+      "entry": null,
+      "stop": null,
+      "tp1": null,
+      "tp2": null,
+      "rr": null,
+      "probability": null,
+      "ev_r": null
+    },
+    "US10Y": {
+      "tier": "M",
+      "price": 5.076,
+      "bias": 66,
+      "confidence": 75.0,
+      "signal_quality": "A",
+      "decision": "MONITOR",
+      "entry": null,
+      "stop": null,
+      "tp1": null,
+      "tp2": null,
+      "rr": null,
+      "probability": null,
+      "ev_r": null
+    },
+    "ETH": {
+      "tier": "W",
+      "price": 1618.7,
+      "bias": -48,
+      "confidence": 60.0,
+      "signal_quality": "C",
+      "decision": "NO TRADE",
+      "entry": null,
+      "stop": null,
+      "tp1": null,
+      "tp2": null,
+      "rr": null,
+      "probability": 35.0,
+      "ev_r": null
+    },
+    "SOL": {
+      "tier": "W",
+      "price": 68.91,
+      "bias": -47,
+      "confidence": 60.0,
+      "signal_quality": "C",
+      "decision": "NO TRADE",
+      "entry": null,
+      "stop": null,
+      "tp1": null,
+      "tp2": null,
+      "rr": null,
+      "probability": 35.0,
+      "ev_r": null
+    },
+    "SILVER": {
+      "tier": "W",
+      "price": 45.98,
+      "bias": -46,
+      "confidence": 60.0,
+      "signal_quality": "C",
+      "decision": "NO TRADE",
+      "entry": null,
+      "stop": null,
+      "tp1": null,
+      "tp2": null,
+      "rr": null,
+      "probability": 35.0,
+      "ev_r": null
+    },
+    "US02Y": {
+      "tier": "W",
+      "price": 4.832,
+      "bias": null,
+      "confidence": null,
+      "signal_quality": "",
+      "decision": "MONITOR",
+      "entry": null,
+      "stop": null,
+      "tp1": null,
+      "tp2": null,
+      "rr": null,
+      "probability": null,
+      "ev_r": null
+    }
+  },
+  "intermarket": {
+    "btc_vs_nasdaq": "Divergencia bajista extrema en cripto frente a estabilidad en Nasdaq",
+    "dxy_vs_gold_btc": "DXY fuerte presiona a la baja tanto a metales como a activos digitales",
+    "vix_signal": "Contango y calma en VIX TradFi pese a estrés cripto",
+    "watchlist_signal": "Alta debilidad correlacionada en altcoins y metales secundarios"
+  },
+  "catalysts": [],
+  "risks": [
+    "Desapalancamiento sistémico en cripto",
+    "Fortaleza continuada del DXY y rendimientos de bonos"
+  ],
+  "best_setup": {
+    "asset": "",
+    "direction": "",
+    "entry": null,
+    "sl": null,
+    "tp1": null,
+    "tp2": null,
+    "rr": null,
+    "probability": null,
+    "confidence": null,
+    "quality": "NO TRADE",
+    "ev_r": null
+  },
+  "no_trade_conditions": [
+    "Alta volatilidad sin trigger direccional claro",
+    "EV negativo en todos los activos principales",
+    "Conflicto intermercado elevado"
+  ],
+  "_schema": "rich",
+  "_decision_engine": {
+    "corrections": [
+      "report.model 'Quant-Hybrid' → 'gemini:gemini-2.5-flash' (modelo real)",
+      "DXY: decision 'MONITOR' → 'None'",
+      "VIX: decision 'MONITOR' → 'None'",
+      "US10Y: decision 'MONITOR' → 'None'",
+      "US02Y: decision 'MONITOR' → 'None'",
+      "aggregate: bias -11.4→-7.4, decision None→WAIT"
+    ],
+    "applied_at": "2026-12-03T23:31:34.919207+00:00"
+  }
+}
