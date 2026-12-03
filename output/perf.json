@@ -1,30 +1,30 @@
 {
   "schema_version": 2,
-  "generated_at": "2026-12-02T23:31:09Z",
+  "generated_at": "2026-12-03T07:31:17Z",
   "aggregated": {
     "overall": {
       "hit": 264,
-      "miss": 627,
-      "skip": 2623,
+      "miss": 628,
+      "skip": 2634,
       "calibration": {
         "probability": 42.3,
         "actual": 29.6,
-        "brier": 0.253,
-        "n": 97
+        "brier": 0.2522,
+        "n": 98
       },
       "hit_rate": 29.6
     },
     "bias": {
-      "hit": 1077,
-      "miss": 2184,
-      "skip": 253,
+      "hit": 1080,
+      "miss": 2192,
+      "skip": 254,
       "hit_rate": 33.0
     },
     "by_asset": {
       "BTC": {
         "hit": 35,
         "miss": 94,
-        "skip": 263,
+        "skip": 264,
         "hit_rate": 27.1,
         "execution": {
           "tp1": 1,
@@ -40,7 +40,7 @@
       "ETH": {
         "hit": 1,
         "miss": 16,
-        "skip": 96,
+        "skip": 97,
         "hit_rate": 5.9,
         "execution": {
           "tp1": 0,
@@ -55,16 +55,16 @@
       },
       "GOLD": {
         "hit": 33,
-        "miss": 89,
+        "miss": 90,
         "skip": 270,
-        "hit_rate": 27.0,
+        "hit_rate": 26.8,
         "execution": {
           "tp1": 2,
           "tp2": 0,
           "stop": 9,
           "no_fill": 65,
           "pending": 0,
-          "none": 32,
+          "none": 33,
           "r_mean": -0.766,
           "n_r": 11
         }
@@ -72,7 +72,7 @@
       "NASDAQ": {
         "hit": 62,
         "miss": 129,
-        "skip": 201,
+        "skip": 202,
         "hit_rate": 32.5,
         "execution": {
           "tp1": 1,
@@ -88,7 +88,7 @@
       "OIL": {
         "hit": 77,
         "miss": 125,
-        "skip": 189,
+        "skip": 190,
         "hit_rate": 38.1,
         "execution": {
           "tp1": 2,
@@ -104,7 +104,7 @@
       "SOL": {
         "hit": 2,
         "miss": 6,
-        "skip": 104,
+        "skip": 105,
         "hit_rate": 25.0,
         "execution": {
           "tp1": 0,
@@ -120,7 +120,7 @@
       "SP500": {
         "hit": 45,
         "miss": 139,
-        "skip": 208,
+        "skip": 209,
         "hit_rate": 24.5,
         "execution": {
           "tp1": 0,
@@ -136,7 +136,7 @@
       "SILVER": {
         "hit": 6,
         "miss": 11,
-        "skip": 92,
+        "skip": 93,
         "hit_rate": 35.3,
         "execution": {
           "tp1": 1,
@@ -152,7 +152,7 @@
       "DXY": {
         "hit": 1,
         "miss": 8,
-        "skip": 366,
+        "skip": 367,
         "hit_rate": 11.1,
         "execution": {
           "tp1": 0,
@@ -168,19 +168,19 @@
       "US10Y": {
         "hit": 0,
         "miss": 3,
-        "skip": 372,
+        "skip": 373,
         "hit_rate": 0.0
       },
       "VIX": {
         "hit": 2,
         "miss": 6,
-        "skip": 367,
+        "skip": 368,
         "hit_rate": 25.0
       },
       "US02Y": {
         "hit": 0,
         "miss": 1,
-        "skip": 95,
+        "skip": 96,
         "hit_rate": 0.0
       }
     },
@@ -205,9 +205,9 @@
       },
       "v1.5": {
         "hit": 34,
-        "miss": 63,
-        "skip": 911,
-        "hit_rate": 35.1
+        "miss": 64,
+        "skip": 922,
+        "hit_rate": 34.7
       }
     },
     "by_session": {
@@ -225,9 +225,9 @@
       },
       "tokio": {
         "hit": 11,
-        "miss": 23,
-        "skip": 278,
-        "hit_rate": 32.4
+        "miss": 24,
+        "skip": 289,
+        "hit_rate": 31.4
       },
       "londres": {
         "hit": 15,
@@ -251,14 +251,14 @@
       },
       "SHORT": {
         "hit": 78,
-        "miss": 177,
+        "miss": 178,
         "skip": 4,
-        "hit_rate": 30.6
+        "hit_rate": 30.5
       },
       "UNKNOWN": {
         "hit": 9,
         "miss": 7,
-        "skip": 745,
+        "skip": 756,
         "hit_rate": 56.2
       },
       "NO TRADE": {
@@ -272,7 +272,7 @@
       "n/d": {
         "hit": 224,
         "miss": 570,
-        "skip": 2563,
+        "skip": 2574,
         "hit_rate": 28.2
       },
       "50-60%": {
@@ -289,9 +289,9 @@
       },
       "<50%": {
         "hit": 32,
-        "miss": 48,
+        "miss": 49,
         "skip": 60,
-        "hit_rate": 40.0
+        "hit_rate": 39.5
       }
     },
     "by_confidence": {
@@ -304,14 +304,14 @@
       "50-60": {
         "hit": 0,
         "miss": 2,
-        "skip": 342,
+        "skip": 350,
         "hit_rate": 0.0
       },
       ">=70": {
         "hit": 30,
-        "miss": 52,
-        "skip": 238,
-        "hit_rate": 36.6
+        "miss": 53,
+        "skip": 241,
+        "hit_rate": 36.1
       },
       "60-70": {
         "hit": 13,
@@ -336,14 +336,14 @@
       "NO TRADE": {
         "hit": 0,
         "miss": 0,
-        "skip": 493,
+        "skip": 501,
         "hit_rate": null
       },
       "A": {
         "hit": 20,
-        "miss": 28,
-        "skip": 83,
-        "hit_rate": 41.7
+        "miss": 29,
+        "skip": 84,
+        "hit_rate": 40.8
       },
       "A-": {
         "hit": 0,
@@ -360,7 +360,7 @@
       "B": {
         "hit": 21,
         "miss": 38,
-        "skip": 217,
+        "skip": 219,
         "hit_rate": 35.6
       },
       "C": {
@@ -404,7 +404,7 @@
       "n/d": {
         "hit": 232,
         "miss": 581,
-        "skip": 2619,
+        "skip": 2630,
         "hit_rate": 28.5
       },
       "0.8-1.5 ATR": {
@@ -421,35 +421,35 @@
       },
       "<0.8 ATR": {
         "hit": 26,
-        "miss": 26,
+        "miss": 27,
         "skip": 0,
-        "hit_rate": 50.0
+        "hit_rate": 49.1
       }
     },
     "by_bias": {
       "n/d": {
         "hit": 229,
         "miss": 563,
-        "skip": 1714,
+        "skip": 1715,
         "hit_rate": 28.9
       },
       "neutral (-25..25)": {
         "hit": 3,
         "miss": 3,
-        "skip": 365,
+        "skip": 369,
         "hit_rate": 50.0
       },
       "alcista (>25)": {
         "hit": 11,
         "miss": 31,
-        "skip": 229,
+        "skip": 231,
         "hit_rate": 26.2
       },
       "bajista (<-25)": {
         "hit": 21,
-        "miss": 30,
-        "skip": 315,
-        "hit_rate": 41.2
+        "miss": 31,
+        "skip": 319,
+        "hit_rate": 40.4
       }
     },
     "execution": {
@@ -458,7 +458,7 @@
       "stop": 96,
       "no_fill": 405,
       "pending": 0,
-      "none": 208,
+      "none": 209,
       "r_sum": -104.25,
       "r_mean": -1.012,
       "n_r": 103
