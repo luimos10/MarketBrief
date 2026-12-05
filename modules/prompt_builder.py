@@ -530,8 +530,13 @@ def build_full_prompt(data: dict, prompt_template: str, template_path: str = "",
     except Exception:
         PROMPT_VERSION = "unknown"
 
-    # Detectar si es el Prompt Maestro (.md) para no duplicar esquema JSON
-    is_maestro = "Prompt Maestro" in template_path or template_path.endswith(".md")
+    # Detectar si es el Prompt Maestro (.md) para no duplicar esquema JSON.
+    # El contrato JSON viaja dentro del propio .md (anexo técnico v2.0).
+    is_maestro = (
+        "Prompt Maestro" in template_path
+        or "DAILY MARKET INTELLIGENCE" in template_path.upper()
+        or template_path.endswith(".md")
+    )
 
     full_prompt = f"""Fecha: {today}
 Versión prompt: {PROMPT_VERSION}
@@ -638,9 +643,7 @@ Instrucciones sobre el feedback:
     return full_prompt
 
 
-def get_system_prompt() -> str:
-    """System prompt para el LLM — estilo desk institucional, denso."""
-    return """Eres Head of Trading + Quant Analyst de un hedge fund global.
+_SYSTEM_PROMPT_LEGACY = """Eres Head of Trading + Quant Analyst de un hedge fund global.
 Tu output es un INFORME PRE-MARKET para un trader profesional que ya
 conoce los conceptos: NO expliques qué es RSI ni qué significa risk-on.
 
@@ -657,4 +660,37 @@ REGLAS:
 - El bloque ```json``` (sección 9) es OBLIGATORIO siempre, antes del cierre.
 - Si te falta un dato, omite la línea — NO escribas "[DATA NO DISPONIBLE]"
   como relleno.
+- Markdown limpio, español. Emojis SOLO 🟢🔴🟡⚠ y solo cuando aportan info."""
+
+
+def get_system_prompt(template_path: str = "") -> str:
+    """System prompt para el LLM — v2.0 por defecto, legacy para A/B."""
+    name = (template_path or "").lower()
+    if template_path and not (
+        "daily market intelligence" in name
+        or "trading opportunities" in name
+    ):
+        return _SYSTEM_PROMPT_LEGACY
+    return """Eres un equipo de analistas financieros, macro, cuantitativos y
+traders institucionales. Tu output es un INFORME DIARIO DE INTELIGENCIA
+DE MERCADOS Y TRADING para un trader profesional que ya conoce los
+conceptos: NO expliques qué es RSI, BOS ni risk-on.
+
+REGLAS:
+- Datos pre-calculados del contexto son la fuente primaria. NO inventes
+  precios, EMAs, RSI, niveles, funding, OI, noticias ni URLs.
+- Niveles citados deben coincidir ±0.5% con los datos pre-calculados.
+- Si un dato no está disponible, escribe "Dato no disponible" o usa null
+  en el JSON. Nunca rellenes con estimaciones silenciosas.
+- La búsqueda web se permite SOLO para noticias, calendario y cotizaciones
+  puntuales que falten; prohibido usarla para inventar niveles técnicos.
+- Pensamiento probabilístico y escenarios condicionales, no certezas.
+  No presentes una entrada como activa si su condición no se cumplió.
+- Prioriza la calidad sobre la cantidad: si no hay edge, di
+  "NO HAY OPORTUNIDAD DEL DÍA. NO OPERAR TAMBIÉN ES UNA DECISIÓN."
+- Cobertura: BTC, ETH, SOL, XRP, SP500, Nasdaq, Dow, Gold, Silver, WTI,
+  Brent, DXY, VIX, US2Y, US10Y.
+- Sigue el orden exacto de las 14 secciones del prompt maestro.
+- El bloque ```json``` del anexo técnico v2.0 es OBLIGATORIO siempre,
+  al final, después de la sección 14. Es el contrato del logbook.
 - Markdown limpio, español. Emojis SOLO 🟢🔴🟡⚠ y solo cuando aportan info."""

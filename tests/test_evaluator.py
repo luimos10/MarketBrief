@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 
-from modules.evaluator import build_perf_payload, evaluate_asset_call
+from modules.evaluator import (ASSET_EVAL_CONFIG, build_perf_payload,
+                               evaluate_asset_call)
 
 
 def _bar(close, high, low):
@@ -89,6 +90,22 @@ def test_yields_en_puntos_porcentuales_y_anomalia():
     assert r2["hit"] is None
 
 
+def test_fill_por_zona_de_entrada():
+    call = {"decision": "LONG", "entry_low": 99.0, "entry_high": 101.0,
+            "stop": 95.0, "tp1": 110.0, "tp2": 120.0}
+    bars = [_bar(100, 100.5, 98.0), _bar(109, 110.5, 108)]
+    r = evaluate_asset_call("SP500", call, 100.0, bars, complete=True)
+    assert r["entry_used"] == 100.0
+    assert r["entry_zone"] == [99.0, 101.0]
+    assert r["outcome"] == "tp1"
+    assert r["hit"] is True
+
+
+def test_activos_extendidos_configurados():
+    for asset in ("XRP", "BRENT", "DOW"):
+        assert asset in ASSET_EVAL_CONFIG
+
+
 def _row(**kw):
     base = {"asset": "SP500", "hit": True, "bias_hit": True,
             "prompt_version": "v1.4", "session": "ny", "decision": "LONG",
@@ -132,3 +149,15 @@ def test_perf_payload_buckets_y_ejecucion():
     assert cal["probability"] == 55.0
     assert cal["n"] == 2
     assert cal["brier"] == 0.205
+
+
+def test_perf_buckets_setup_score():
+    rows = [
+        _row(setup_score_declared=90),
+        _row(hit=False, setup_score_declared=78, asset="GOLD"),
+        _row(hit=True, setup_score_declared=72, asset="NASDAQ"),
+    ]
+    p = build_perf_payload(rows)["aggregated"]["by_setup_score"]
+    assert p["85-100 (A+)"]["hit"] == 1
+    assert p["75-84 (A)"]["miss"] == 1
+    assert p["70-74 (B)"]["hit"] == 1

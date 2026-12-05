@@ -21,6 +21,8 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
+from modules.logbook import quality_from_score, setup_quality_label
+
 MAIN_ASSETS = ("BTC", "SP500", "NASDAQ", "GOLD", "OIL")
 RR_TOL = 0.05
 
@@ -115,6 +117,11 @@ def _fix_levels(d: dict, direction: str, label: str,
                 corrections: list[str]) -> None:
     """Recalcula rr/ev_r de un bloque con entry/stop/tp1/tp2 (o sl)."""
     entry = _f(d.get("entry"))
+    entry_low = _f(d.get("entry_low"))
+    entry_high = _f(d.get("entry_high"))
+    if entry is None and entry_low is not None and entry_high is not None:
+        entry = (entry_low + entry_high) / 2
+        d["entry"] = entry
     stop = _f(d.get("stop") if d.get("stop") is not None else d.get("sl"))
     tp1 = _f(d.get("tp1"))
     tp2 = _f(d.get("tp2"))
@@ -148,8 +155,10 @@ def _fix_levels(d: dict, direction: str, label: str,
     d["ev_r"] = _ev_r(p, d["rr"])
 
 
-def _aggregate(assets: dict, corrections: list[str]) -> dict:
+def _aggregate(assets: dict, corrections: list[str],
+               declared_decision: str | None = None) -> dict:
     biases = []
+    scores = []
     longs = shorts = 0
     for name, d in assets.items():
         if not isinstance(d, dict):
@@ -160,6 +169,11 @@ def _aggregate(assets: dict, corrections: list[str]) -> dict:
         b = _bias_num(d.get("bias"))
         if b is not None:
             biases.append(b)
+        score = _f(d.get("setup_score"))
+        if score is None:
+            score = _f(d.get("confidence"))
+        if score is not None:
+            scores.append(score)
         dec = normalize_decision(d.get("decision"))
         if dec == "LONG":
             longs += 1
@@ -167,14 +181,18 @@ def _aggregate(assets: dict, corrections: list[str]) -> dict:
             shorts += 1
 
     avg = round(sum(biases) / len(biases), 1) if biases else None
+    avg_score = round(sum(scores) / len(scores), 1) if scores else None
     if longs >= 2 and longs > shorts:
         decision = "LONG"
     elif shorts >= 2 and shorts > longs:
         decision = "SHORT"
+    elif normalize_decision(declared_decision) == "NO TRADE":
+        decision = "NO TRADE"
     else:
         decision = "WAIT"
-    return {"main_assets_average_bias": avg, "decision": decision,
-            "_source": "decision_engine"}
+    return {"main_assets_average_bias": avg,
+            "main_assets_average_score": avg_score,
+            "decision": decision, "_source": "decision_engine"}
 
 
 def apply_decision_engine(structured: dict | None, ai_label: str | None = None,
@@ -221,14 +239,65 @@ def apply_decision_engine(structured: dict | None, ai_label: str | None = None,
             corrections.append(f"{name}: decision '{raw_dec}' → '{dec}'")
         if dec is not None:
             d["decision"] = dec
+        if d.get("data_available") is False and dec in ("LONG", "SHORT"):
+            corrections.append(
+                f"{name}: decision {dec} → NO TRADE (data_available=false)")
+            dec = "NO TRADE"
+            d["decision"] = dec
         _fix_levels(d, dec or "", name, corrections)
 
+        # Calidad: setup_score y confidence son la misma escala 0-100.
+        score = _f(d.get("setup_score"))
+        if score is None:
+            score = _f(d.get("confidence"))
+        if score is not None:
+            score = round(min(max(score, 0.0), 100.0), 1)
+            d["setup_score"] = score
+            declared_conf = _f(d.get("confidence"))
+            if declared_conf is None or abs(declared_conf - score) > 0.5:
+                if declared_conf is not None:
+                    corrections.append(
+                        f"{name}: confidence {declared_conf} → {score} "
+                        f"(= setup_score)")
+                d["confidence"] = score
+            expected = quality_from_score(score)
+            if d.get("signal_quality") != expected:
+                if d.get("signal_quality"):
+                    corrections.append(
+                        f"{name}: signal_quality {d['signal_quality']} → "
+                        f"{expected} (score {score})")
+                d["signal_quality"] = expected
+
+    # ── scoring: suma determinista de las 5 dimensiones (máx. 100) ──
+    scoring = structured.get("scoring")
+    if isinstance(scoring, dict):
+        scoring_caps = {
+            "macro_fundamental": 20.0, "structure": 25.0,
+            "indicators_volume": 20.0, "liquidity_positioning": 15.0,
+            "rr_invalidation": 20.0,
+        }
+        vals = {k: _f(scoring.get(k)) for k in scoring_caps}
+        if all(v is not None for v in vals.values()):
+            for k, cap in scoring_caps.items():
+                v = vals[k]
+                if v < 0 or v > cap:
+                    fixed = round(min(max(v, 0.0), cap), 1)
+                    corrections.append(
+                        f"scoring.{k} {v} fuera de rango → {fixed} (0-{cap:g})")
+                    vals[k] = fixed
+                    scoring[k] = fixed
+            total = round(sum(vals.values()), 1)
+            declared = _f(scoring.get("total"))
+            if declared is None or abs(declared - total) > 0.5:
+                corrections.append(f"scoring.total {declared} → {total} (suma)")
+            scoring["total"] = total
+
     # ── aggregate determinista ──
-    new_agg = _aggregate(assets, corrections)
     old_agg = structured.get("aggregate") if isinstance(
         structured.get("aggregate"), dict) else {}
     old_avg = _f(old_agg.get("main_assets_average_bias"))
     old_dec = normalize_decision(old_agg.get("decision"))
+    new_agg = _aggregate(assets, corrections, old_dec)
     if (old_avg != new_agg["main_assets_average_bias"]
             or old_dec != new_agg["decision"]):
         corrections.append(
@@ -240,12 +309,125 @@ def apply_decision_engine(structured: dict | None, ai_label: str | None = None,
 
     # ── best_setup: mismos checks ──
     best = structured.get("best_setup")
-    if isinstance(best, dict):
-        raw_dec = best.get("direction")
-        dec = normalize_decision(raw_dec)
-        if dec is not None:
-            best["direction"] = dec
-        _fix_levels(best, dec or "", "best_setup", corrections)
+    if not isinstance(best, dict):
+        best = {}
+        structured["best_setup"] = best
+
+    def _best_has_setup(b: dict) -> bool:
+        return bool(
+            b.get("asset")
+            and normalize_decision(b.get("direction")) in ("LONG", "SHORT")
+            and _f(b.get("entry")) is not None
+            and _f(b.get("stop") if b.get("stop") is not None else b.get("sl"))
+            is not None
+            and _f(b.get("tp1")) is not None
+        )
+
+    # Resolver dirección, zona de entrada y alias stop/sl antes de validar.
+    raw_dec = best.get("direction")
+    dec = normalize_decision(raw_dec)
+    if dec is not None:
+        best["direction"] = dec
+    if _f(best.get("entry")) is None:
+        low = _f(best.get("entry_low"))
+        high = _f(best.get("entry_high"))
+        if low is not None and high is not None:
+            best["entry"] = round((low + high) / 2, 8)
+    if best.get("stop") is None and best.get("sl") is not None:
+        best["stop"] = best["sl"]
+    if best.get("sl") is None and best.get("stop") is not None:
+        best["sl"] = best["stop"]
+
+    # Fallback determinista: si el LLM omitió best_setup pero hay un setup
+    # activo (LONG/SHORT con niveles), usar el de mayor score.
+    if not _best_has_setup(best):
+        candidates = []
+        for name, d in assets.items():
+            if not isinstance(d, dict):
+                continue
+            dec = normalize_decision(d.get("decision"))
+            if dec not in ("LONG", "SHORT"):
+                continue
+            entry = _f(d.get("entry"))
+            stop = _f(d.get("stop"))
+            tp1 = _f(d.get("tp1"))
+            if entry is None or stop is None or tp1 is None:
+                continue
+            score = _f(d.get("setup_score"))
+            if score is None:
+                score = _f(d.get("confidence"))
+            candidates.append((score if score is not None else 0.0, name, d, dec))
+        if candidates:
+            score, name, d, dec = max(candidates, key=lambda x: x[0])
+            best.update({
+                "asset": name,
+                "direction": dec,
+                "quality": setup_quality_label(score),
+                "setup_score": round(score, 1),
+                "confidence": round(score, 1),
+                "entry": d.get("entry"),
+                "entry_low": d.get("entry_low"),
+                "entry_high": d.get("entry_high"),
+                "condition": d.get("condition", ""),
+                "sl": d.get("stop"),
+                "stop": d.get("stop"),
+                "tp1": d.get("tp1"),
+                "tp2": d.get("tp2"),
+                "rr": d.get("rr"),
+                "probability": d.get("probability"),
+                "ev_r": d.get("ev_r"),
+                "invalidation": (
+                    f"Stop en {d.get('stop')}" if d.get("stop") is not None else ""
+                ),
+            })
+            corrections.append(
+                f"best_setup vacío → {name} {dec} (mejor setup activo)")
+
+    _fix_levels(best, normalize_decision(best.get("direction")) or "",
+                "best_setup", corrections)
+    # Calidad coherente con el score /100 (Alta/Media/Baja).
+    score = _f(best.get("setup_score"))
+    if score is None:
+        score = _f(best.get("score"))
+    if score is None:
+        score = _f(best.get("confidence"))
+    if score is None and best.get("asset"):
+        ref = assets.get(best["asset"]) or assets.get(
+            str(best["asset"]).upper())
+        if isinstance(ref, dict):
+            score = _f(ref.get("setup_score"))
+            if score is None:
+                score = _f(ref.get("confidence"))
+    if score is not None:
+        score = round(min(max(score, 0.0), 100.0), 1)
+        best["setup_score"] = score
+        if _f(best.get("confidence")) is None:
+            best["confidence"] = score
+        expected_quality = setup_quality_label(score)
+        if best.get("quality") != expected_quality:
+            if best.get("quality"):
+                corrections.append(
+                    f"best_setup.quality {best['quality']} → "
+                    f"{expected_quality} (score {score})")
+            best["quality"] = expected_quality
+
+    # Regla del contrato: sin setup activo no hay oportunidad del día.
+    if not _best_has_setup(best):
+        merged = dict(structured.get("aggregate") or {})
+        if normalize_decision(merged.get("decision")) != "NO TRADE":
+            corrections.append(
+                f"aggregate.decision {merged.get('decision')} → NO TRADE "
+                f"(sin setup activo)")
+            merged["decision"] = "NO TRADE"
+            structured["aggregate"] = merged
+        ntc = structured.get("no_trade_conditions")
+        if not isinstance(ntc, list):
+            ntc = []
+            structured["no_trade_conditions"] = ntc
+        phrase = ("NO HAY OPORTUNIDAD DEL DÍA. "
+                  "NO OPERAR TAMBIÉN ES UNA DECISIÓN.")
+        if not any(phrase in str(x) for x in ntc):
+            ntc.append(phrase)
 
     structured["_decision_engine"] = {
         "corrections": corrections,

@@ -20,7 +20,7 @@ from modules.session import session_slug
 
 logger = logging.getLogger("MarketBrief")
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3  # logbook row schema (contrato JSON v2.0 del prompt)
 
 
 # ═══════════════════════════════════════════════════════
@@ -52,7 +52,14 @@ def strip_json_block_from_md(brief_text: str) -> str:
     Quita el bloque ```json``` del Markdown final que se entrega al usuario.
     Lo dejamos solo en el logbook + en el JSON sidecar.
     """
-    return _JSON_RE.sub("", brief_text).rstrip() + "\n"
+    text = _JSON_RE.sub("", brief_text)
+    # Si el LLM tituló el contrato como sección ("## 12. ANEXO TÉCNICO...")
+    # y el bloque era lo único que colgaba de ella, eliminar el encabezado
+    # vacío para no dejar una sección fantasma en el informe.
+    text = re.sub(
+        r"\n#{1,3}\s*(?:\d+\.\s*)?ANEXO\s+T[EÉ]CNICO[^\n]*\s*$",
+        "", text, flags=re.IGNORECASE)
+    return text.rstrip() + "\n"
 
 
 # ═══════════════════════════════════════════════════════
@@ -93,6 +100,7 @@ def append_call(
         "session": session_slug(),
         "ai_label": metadata.get("ai_label"),
         "prompt_version": metadata.get("prompt_version"),
+        "prompt_schema_version": metadata.get("prompt_schema_version"),
         "structured": structured,
         "snapshot": market_snapshot,
         "features": features or {},
@@ -123,6 +131,11 @@ _ASSET_KEY_MAP = {
     "VIX":               "VIX",
     "US10Y":             "US10Y",
     "US02Y":             "US02Y",
+    # Activos extendidos v2.0 (sin feed propio en el pipeline; el prompt
+    # puede marcarlos como "Dato no disponible").
+    "XRPUSDT":           "XRP",
+    "Brent (BZ)":        "BRENT",
+    "Dow Jones (DJI)":   "DOW",
 }
 
 # v1.4: separación principales vs macro_context (orden FIJO)
@@ -157,11 +170,13 @@ def _label_to_sesgo(label: str) -> str:
 # ═══════════════════════════════════════════════════════
 
 # Claves JSON (alias) por tier. Tier P = principales, M = macro context,
-# W = watchlist. Se usan para ordenar/etiquetar en el dashboard/eval.
+# W = watchlist, E = extendidos v2.0. Se usan para ordenar/etiquetar en
+# el dashboard/eval.
 _ASSET_TIER = {
     "BTC": "P", "SP500": "P", "NASDAQ": "P", "GOLD": "P", "OIL": "P",
     "DXY": "M", "VIX": "M", "US10Y": "M", "US02Y": "M",
     "ETH": "W", "SOL": "W", "SILVER": "W",
+    "XRP": "E", "BRENT": "E", "DOW": "E",
 }
 
 # Alias legacy -> nombre de ticker interno (snapshot) para evaluación.
@@ -171,7 +186,143 @@ _LEGACY_TO_INTERNAL = {
     "GOLD": "Gold (XAUUSD)", "SILVER": "Silver (XAGUSD)",
     "OIL": "Crude Oil (WTI)", "DXY": "DXY", "VIX": "VIX",
     "US10Y": "US10Y", "US02Y": "US02Y",
+    "XRP": "XRPUSDT", "BRENT": "Brent (BZ)", "DOW": "Dow Jones (DJI)",
 }
+
+# Orden canónico de las 15 claves del contrato v2.0. El dashboard y el
+# evaluador lo usan para completar/ordenar activos aunque el LLM omita uno.
+CANONICAL_ASSETS = (
+    "BTC", "SP500", "NASDAQ", "GOLD", "OIL", "DXY", "VIX", "US10Y",
+    "ETH", "SOL", "SILVER", "US02Y", "XRP", "BRENT", "DOW",
+)
+
+_SCORE_QUALITY_BANDS = (
+    (85, "A+"),
+    (75, "A"),
+    (70, "B"),
+    (60, "C"),
+)
+
+
+def quality_from_score(score) -> str:
+    """Clasificación canónica del setup score 0-100."""
+    try:
+        s = float(score)
+    except (TypeError, ValueError):
+        return "NO TRADE"
+    for floor, label in _SCORE_QUALITY_BANDS:
+        if s >= floor:
+            return label
+    return "NO TRADE"
+
+
+def _to_num(v):
+    if v is None or isinstance(v, bool):
+        return None
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return None
+
+
+def setup_quality_label(score) -> str:
+    """Etiqueta Alta/Media/Baja que usa `best_setup.quality` en el contrato v2.0."""
+    s = _to_num(score)
+    if s is None:
+        return ""
+    if s >= 85:
+        return "Alta"
+    if s >= 70:
+        return "Media"
+    return "Baja"
+
+
+def _first_num(*values):
+    for v in values:
+        n = _to_num(v)
+        if n is not None:
+            return n
+    return None
+
+
+def normalize_asset_entry(alias: str, d: dict) -> dict:
+    """Normaliza un activo individual al contrato v2.0.
+
+    Acepta tanto el esquema rico v1.5 (bias/confidence/signal_quality) como
+    el v2.0 (setup_score/entry_low/entry_high/condition) y aliases legacy
+    (sesgo, precio_referencia, invalidacion, setup).
+    """
+    if not isinstance(d, dict):
+        d = {}
+
+    setup_score = _first_num(d.get("setup_score"), d.get("score"))
+    confidence = _first_num(d.get("confidence"), setup_score)
+    bias = d.get("bias")
+    if bias is None:
+        bias = d.get("sesgo")
+    if isinstance(bias, str):
+        b = bias.strip().lower()
+        if "alcista" in b or b in ("bull", "bullish"):
+            bias = 50
+        elif "bajista" in b or b in ("bear", "bearish"):
+            bias = -50
+        elif "neutral" in b:
+            bias = 0
+
+    entry = _first_num(d.get("entry"), d.get("soporte"))
+    entry_low = _first_num(d.get("entry_low"))
+    entry_high = _first_num(d.get("entry_high"))
+    if entry is None and entry_low is not None and entry_high is not None:
+        entry = round((entry_low + entry_high) / 2, 8)
+
+    quality = d.get("signal_quality") or d.get("quality") or ""
+    if not quality and setup_score is not None:
+        quality = quality_from_score(setup_score)
+
+    entry_dict = {
+        "tier": d.get("tier") or _ASSET_TIER.get(alias, "W"),
+        "data_available": d.get("data_available", True),
+        "price": _first_num(
+            d.get("price"), d.get("precio_referencia"), d.get("nivel")),
+        "change_pct": _to_num(d.get("change_pct")),
+        "direction": d.get("direction", ""),
+        "bias": bias,
+        "setup_score": setup_score,
+        "confidence": confidence,
+        "signal_quality": quality,
+        "decision": d.get("decision"),
+        "timeframe": d.get("timeframe", ""),
+        "w1": d.get("w1", ""),
+        "d1": d.get("d1", ""),
+        "h4": d.get("h4", ""),
+        "h1": d.get("h1", ""),
+        "m15": d.get("m15", ""),
+        "entry": entry,
+        "entry_low": entry_low,
+        "entry_high": entry_high,
+        "condition": d.get("condition", ""),
+        "stop": _first_num(d.get("stop"), d.get("sl"), d.get("invalidacion")),
+        "tp1": _to_num(d.get("tp1")),
+        "tp2": _to_num(d.get("tp2")),
+        "rr": _to_num(d.get("rr")),
+        "probability": _to_num(d.get("probability")),
+        "ev_r": _to_num(d.get("ev_r")),
+    }
+
+    # Preservar campos legacy/extra por compatibilidad con el dashboard.
+    for legacy_key in ("soporte", "resistencia", "invalidacion", "setup",
+                       "_synthetic_source", "precio_referencia", "score"):
+        if legacy_key in d and legacy_key not in entry_dict:
+            entry_dict[legacy_key] = d[legacy_key]
+    return entry_dict
+
+
+def _empty_asset_entry(alias: str) -> dict:
+    """Placeholder del contrato v2.0 para un activo sin datos."""
+    entry = normalize_asset_entry(
+        alias, {"data_available": False, "decision": "NO TRADE"})
+    entry["signal_quality"] = "NO TRADE"
+    return entry
 
 
 def _decision_from(setup: str | None, bias: str | None = None) -> str:
@@ -223,16 +374,37 @@ def normalize_structured(structured: dict | None) -> dict | None:
     if not structured:
         return None
 
+    def _report_from(src: dict) -> dict:
+        report = src.get("report")
+        report = dict(report) if isinstance(report, dict) else {}
+        report.setdefault("date", src.get("fecha", ""))
+        report.setdefault("market_bias", src.get("sesgo_global", ""))
+        report.setdefault("market_leader", src.get("mercado_lider", ""))
+        report.setdefault("model", src.get("ai_model", ""))
+        report.setdefault("prompt_version", src.get("prompt_version", ""))
+        report.setdefault("analysis_time", src.get("analysis_time", ""))
+        report.setdefault("timezone", src.get("timezone", ""))
+        report.setdefault("environment", src.get("environment", ""))
+        return report
+
     if structured.get("assets"):
         rich = dict(structured)
-        if not rich.get("report"):
-            rich["report"] = {
-                "date": structured.get("fecha", ""),
-                "market_bias": structured.get("sesgo_global", ""),
-                "market_leader": structured.get("mercado_lider", ""),
-                "model": structured.get("ai_model", ""),
-                "prompt_version": structured.get("prompt_version", ""),
-            }
+        rich["report"] = _report_from(structured)
+        rich["assets"] = {
+            alias: normalize_asset_entry(alias, d)
+            for alias, d in structured["assets"].items()
+        }
+        # El contrato v2.0 exige las 15 claves. Si el LLM omitió alguna,
+        # se marca como no disponible en vez de inventar análisis.
+        pv = str(rich["report"].get("prompt_version")
+                 or structured.get("prompt_version") or "")
+        if pv.startswith("v2"):
+            for alias in CANONICAL_ASSETS:
+                if alias not in rich["assets"]:
+                    rich["assets"][alias] = _empty_asset_entry(alias)
+        rich.setdefault("scoring", structured.get("scoring"))
+        rich.setdefault("top_news", structured.get("top_news", []))
+        rich.setdefault("macro", structured.get("macro", {}))
         rich["_schema"] = "rich"
         return rich
 
@@ -244,22 +416,9 @@ def normalize_structured(structured: dict | None) -> dict | None:
     for alias, d in source.items():
         if not isinstance(d, dict):
             continue
-        tier = _ASSET_TIER.get(alias, "W")
-        entry = {
-            "tier": tier,
-            "price": d.get("precio_referencia"),
-            "bias": d.get("sesgo"),
-            "confidence": d.get("confidence"),
-            "signal_quality": d.get("signal_quality", ""),
-            "decision": _decision_from(d.get("setup"), d.get("sesgo")),
-            "entry": d.get("soporte") or d.get("entry"),
-            "stop": d.get("invalidacion") or d.get("stop"),
-            "tp1": d.get("tp1"),
-            "tp2": d.get("tp2"),
-            "rr": d.get("rr"),
-            "probability": d.get("probability"),
-            "ev_r": d.get("ev_r"),
-        }
+        entry = normalize_asset_entry(alias, d)
+        if not entry.get("decision"):
+            entry["decision"] = _decision_from(d.get("setup"), d.get("sesgo"))
         # Preservar campos legacy por compatibilidad con el dashboard.
         for legacy_key in ("soporte", "resistencia", "invalidacion", "setup",
                            "_synthetic_source", "precio_referencia"):
@@ -271,28 +430,19 @@ def normalize_structured(structured: dict | None) -> dict | None:
     for alias, d in (structured.get("macro_context") or {}).items():
         if not isinstance(d, dict) or alias in assets:
             continue
-        assets[alias] = {
-            "tier": _ASSET_TIER.get(alias, "M"),
-            "price": d.get("nivel") or d.get("price"),
-            "bias": d.get("sesgo"),
-            "decision": d.get("decision", "WAIT"),
-            "entry": d.get("entry"), "stop": d.get("stop"),
-            "tp1": d.get("tp1"), "tp2": d.get("tp2"),
-            "rr": d.get("rr"), "probability": d.get("probability"),
-            "ev_r": d.get("ev_r"),
-        }
+        entry = normalize_asset_entry(alias, d)
+        if not entry.get("decision"):
+            entry["decision"] = "WAIT"
+        assets[alias] = entry
 
     return {
-        "report": {
-            "date": structured.get("fecha", ""),
-            "market_bias": structured.get("sesgo_global", ""),
-            "market_leader": structured.get("mercado_lider", ""),
-            "model": structured.get("ai_model", ""),
-            "prompt_version": structured.get("prompt_version", ""),
-        },
+        "report": _report_from(structured),
         "regime": structured.get("regime") if structured.get("regime") else None,
         "aggregate": structured.get("aggregate"),
         "assets": assets,
+        "scoring": structured.get("scoring"),
+        "top_news": structured.get("top_news", []),
+        "macro": structured.get("macro", {}),
         "intermarket": structured.get("intermarket"),
         "catalysts": structured.get("catalysts", []),
         "risks": structured.get("risks", []),
@@ -304,12 +454,18 @@ def normalize_structured(structured: dict | None) -> dict | None:
 
 
 def _bias_to_entry(b: dict | None, precio: float) -> dict:
-    """Crea una entrada del esquema rico desde un bias engine."""
+    """Crea una entrada del contrato v2.0 desde un bias engine."""
     sesgo = _label_to_sesgo(b.get("label", "")) if b else "Neutral"
+    bias_num = b.get("score") if isinstance(b, dict) else None
     return {
-        "tier": "P", "price": precio, "bias": sesgo,
-        "confidence": None, "signal_quality": "", "decision": "WAIT",
-        "entry": None, "stop": None, "tp1": None, "tp2": None,
+        "tier": "P", "data_available": True, "price": precio,
+        "change_pct": None, "direction": sesgo,
+        "bias": bias_num if bias_num is not None else sesgo,
+        "setup_score": None, "confidence": None,
+        "signal_quality": "", "decision": "WAIT",
+        "timeframe": "", "w1": "", "d1": "", "h4": "", "h1": "", "m15": "",
+        "entry": None, "entry_low": None, "entry_high": None, "condition": "",
+        "stop": None, "tp1": None, "tp2": None,
         "rr": None, "probability": None, "ev_r": None,
         "_synthetic_source": "bias_engine",
     }
@@ -389,17 +545,32 @@ def build_synthetic_structured(market_data: dict, prompt_version: str,
         entry["tier"] = _ASSET_TIER.get(json_key, entry["tier"])
         assets[json_key] = entry
 
+    if str(prompt_version).startswith("v2"):
+        for alias in CANONICAL_ASSETS:
+            if alias not in assets:
+                assets[alias] = _empty_asset_entry(alias)
+
     return {
         "report": {
             "date": date.today().isoformat(),
+            "analysis_time": "",
+            "timezone": "America/New_York",
             "market_bias": sesgo_global,
             "market_leader": mercado_lider,
+            "environment": "",
             "model": ai_model,
             "prompt_version": prompt_version,
         },
         "regime": None,
-        "aggregate": {"main_assets_average_bias": None, "decision": ""},
+        "aggregate": {
+            "main_assets_average_bias": None,
+            "main_assets_average_score": None,
+            "decision": "",
+        },
         "assets": assets,
+        "scoring": None,
+        "top_news": [],
+        "macro": {},
         "intermarket": None,
         "catalysts": [],
         "risks": [],
@@ -528,6 +699,10 @@ def build_feature_snapshot(market_data: dict, structured: dict | None) -> dict:
             f["bias_score"] = int(b["score"])
 
         entry = _flt(d.get("entry"))
+        entry_low = _flt(d.get("entry_low"))
+        entry_high = _flt(d.get("entry_high"))
+        if entry is None and entry_low is not None and entry_high is not None:
+            entry = (entry_low + entry_high) / 2
         stop = _flt(d.get("stop"))
         tp1 = _flt(d.get("tp1"))
         price = _flt(d.get("price"))
@@ -545,6 +720,15 @@ def build_feature_snapshot(market_data: dict, structured: dict | None) -> dict:
             f["decision"] = d["decision"]
         if _flt(d.get("probability")) is not None:
             f["probability"] = _flt(d.get("probability"))
+        if _flt(d.get("setup_score")) is not None:
+            f["setup_score"] = _flt(d.get("setup_score"))
+        if d.get("signal_quality"):
+            f["signal_quality"] = d["signal_quality"]
+        if entry_low is not None and entry_high is not None and entry:
+            f["entry_zone_width_pct"] = round(
+                (entry_high - entry_low) / entry * 100, 2)
+        if d.get("condition"):
+            f["condition"] = d["condition"]
 
         if f:
             features[alias] = f

@@ -140,23 +140,22 @@ def main():
     chosen_version = getattr(config, "PROMPT_VERSION", "v1.2")
 
     if ab_enabled:
-        v2_path = os.path.join(
-            os.path.dirname(config.PROMPT_FILE), "prompt_template_v2.txt")
-        if os.path.exists(v2_path):
+        v1_path = getattr(config, "PROMPT_FILE_V1", "")
+        if v1_path and os.path.exists(v1_path):
             import random
             if random.random() < 0.5:
-                chosen_template_path = v2_path
-                chosen_version = "v2.0"
-                logger.info("[A/B] template v2 seleccionado aleatoriamente")
+                chosen_template_path = v1_path
+                chosen_version = "v1.5-legacy"
+                logger.info("[A/B] template legacy v1.5 seleccionado aleatoriamente")
             else:
-                logger.info("[A/B] template v1 seleccionado aleatoriamente")
+                logger.info("[A/B] template v2.0 seleccionado aleatoriamente")
             # Pisar PROMPT_VERSION temporalmente para que el logbook lo registre
             os.environ["PROMPT_VERSION"] = chosen_version
             config.PROMPT_VERSION = chosen_version
         else:
             logger.warning(
-                "PROMPT_AB_ENABLED=true pero no existe prompt_template_v2.txt — "
-                "usando template default")
+                "PROMPT_AB_ENABLED=true pero no existe el prompt legacy — "
+                "usando template default v2.0")
 
     logger.info(f"Template: {os.path.basename(chosen_template_path)} "
                 f"(versión {chosen_version})")
@@ -185,7 +184,7 @@ def main():
     full_prompt = build_full_prompt(
         market_data, prompt_template, chosen_template_path,
         feedback=perf_feedback)
-    system_prompt = get_system_prompt()
+    system_prompt = get_system_prompt(chosen_template_path)
 
     logger.info(f"Prompt construido ({len(full_prompt)} caracteres)")
 
@@ -266,14 +265,14 @@ def main():
         f"Brief generado ({len(brief_text)} caracteres) "
         f"con {used_provider} ({used_model})")
 
-    # ── Reparación post-generación: JSON truncado + Sección 11 (CIERRE) ──
+    # ── Reparación post-generación: JSON truncado + cierre (sección 14) ──
     # Si el LLM se quedó sin tokens (MAX_TOKENS) puede dejar el bloque
-    # ```json``` sin cerrar y no escribir el cierre (sección 11).
+    # ```json``` sin cerrar y no escribir las secciones 13-14.
     repaired_md = _repair_md_json_and_cierre(brief_text)
     if repaired_md != brief_text:
         logger.warning(
             "⚠ Brief truncado/JSON sin cerrar — reparado post-generación "
-            "(bloque ```json``` cerrado y Sección 11 CIERRE asegurada)")
+            "(bloque ```json``` cerrado y cierre 13-14 asegurado)")
         brief_text = repaired_md
 
     # ── PASO 3.5: Extraer JSON estructurado + logbook (con fallback sintético) ──
@@ -335,6 +334,8 @@ def main():
             metadata={
                 "ai_label": ai_label,
                 "prompt_version": getattr(config, "PROMPT_VERSION", ""),
+                "prompt_schema_version": getattr(
+                    config, "PROMPT_SCHEMA_VERSION", ""),
             },
             synthetic=is_synthetic,
             features=features,
@@ -451,11 +452,13 @@ def _salvage_truncated_json(raw: str) -> str | None:
 
 
 def _repair_md_json_and_cierre(md_text, sidecar_structured=None):
-    """Repara bloque JSON sin cerrar y asegura la Sección 11 (TRADER MANDATE) en el MD.
+    """Repara bloque JSON sin cerrar y asegura el cierre (secciones 13-14).
 
     Protege contra truncamiento (finish_reason=MAX_TOKENS): cierra el bloque
-    ```json``` con el JSON válido recuperable y añade la sección 11
-    del Prompt Maestro si el modelo no la escribió.
+    ```json``` con el JSON válido recuperable y añade las secciones 13
+    (CONCLUSIÓN Y PLAN DE ACCIÓN) y/o 14 (REGLAS DE CALIDAD Y TRANSPARENCIA)
+    del Prompt Maestro v2.0 si el modelo no las escribió. Las inserta antes
+    del bloque JSON para respetar el orden del contrato.
     """
     import json
     import re
@@ -484,19 +487,50 @@ def _repair_md_json_and_cierre(md_text, sidecar_structured=None):
             text = md_text
 
     tl = text.lower()
-    has_seccion_11 = (
-        "## 11" in tl
-        or "trader mandate" in tl
-        or "capital busca liquidez" in tl
+    has_conclusion = (
+        "## 13" in tl
+        or "conclusión y plan de acción" in tl
+        or "conclusion y plan de accion" in tl
     )
-    if not has_seccion_11:
-        text = (
-            text.rstrip()
-            + "\n\n## 11. TRADER MANDATE\n\n"
-            "- Focalizar atención en los setups con edge claro;\n"
-            "- Reducir tamaño en activos con conflictos altos;\n"
-            "- Evitar operar sin trigger confirmado y sin EV positivo.\n"
+    has_quality = (
+        "## 14" in tl
+        or "reglas de calidad y transparencia" in tl
+    )
+
+    blocks = []
+    if not has_conclusion:
+        blocks.append(
+            "## 13. CONCLUSIÓN Y PLAN DE ACCIÓN\n\n"
+            "- Estado general del mercado: según el régimen y los datos disponibles.\n"
+            "- Principal riesgo del día: evento macro o conflicto de posicionamiento.\n"
+            "- Solo operar si se cumple la condición de activación y el R:R mínimo 2:1.\n"
+            "- Si no hay oportunidad clara: NO HAY OPORTUNIDAD DEL DÍA. "
+            "NO OPERAR TAMBIÉN ES UNA DECISIÓN."
         )
+    if not has_quality:
+        blocks.append(
+            "## 14. REGLAS DE CALIDAD Y TRANSPARENCIA\n\n"
+            "- Datos reales y verificables; separar hechos, interpretaciones "
+            "y escenarios.\n"
+            "- No inventar precios, indicadores, niveles ni noticias.\n"
+            "- Si un dato no se puede verificar, decirlo.\n"
+            "- No forzar operaciones: si no hay edge, NO TRADE."
+        )
+
+    if blocks:
+        # Insertar antes del JSON (o antes de la sección 14 si solo falta 13).
+        insert_at = len(text)
+        json_match = re.search(r"\n```json", text, re.IGNORECASE)
+        if json_match:
+            insert_at = json_match.start()
+        sec14 = re.search(r"\n#{1,3}\s*14\.", text, re.IGNORECASE)
+        if sec14:
+            insert_at = min(insert_at, sec14.start())
+        addition = "\n\n" + "\n\n".join(blocks) + "\n"
+        tail = text[insert_at:]
+        text = text[:insert_at].rstrip() + addition
+        if tail:
+            text += "\n" + tail.lstrip("\n")
     return text
 
 

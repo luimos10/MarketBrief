@@ -72,3 +72,131 @@ def test_no_modifica_sin_assets():
     out, corrections = apply_decision_engine(payload)
     assert out == payload
     assert corrections == []
+
+
+def test_v2_scoring_y_zona_de_entrada():
+    payload = {
+        "report": {"date": "2026-12-03"},
+        "scoring": {"macro_fundamental": 18, "structure": 22,
+                    "indicators_volume": 17, "liquidity_positioning": 12,
+                    "rr_invalidation": 18, "total": 99},
+        "assets": {
+            "BTC": {"tier": "P", "bias": 40, "decision": "LONG",
+                    "setup_score": 87, "entry_low": 100.0, "entry_high": 102.0,
+                    "stop": 95.0, "tp1": 110.0, "tp2": 120.0,
+                    "probability": 60},
+        },
+        "best_setup": {"asset": "BTC", "direction": "long",
+                       "entry_low": 100.0, "entry_high": 102.0,
+                       "sl": 95.0, "tp1": 110.0, "tp2": 120.0},
+    }
+    out, corrections = apply_decision_engine(
+        payload, ai_label="gemini:test", prompt_version="v2.0",
+        now=datetime(2026, 12, 3, tzinfo=timezone.utc))
+
+    assert out["scoring"]["total"] == 87
+    assert out["assets"]["BTC"]["entry"] == 101.0
+    assert out["assets"]["BTC"]["rr"] == 1.5
+    assert out["assets"]["BTC"]["ev_r"] == 0.5
+    assert out["best_setup"]["entry"] == 101.0
+    assert out["best_setup"]["stop"] == 95.0
+    assert out["best_setup"]["setup_score"] == 87
+    assert out["best_setup"]["quality"] == "Alta"
+    assert out["aggregate"]["main_assets_average_score"] == 87.0
+    assert any("scoring.total" in c for c in corrections)
+
+
+def test_activo_sin_datos_no_puede_operar():
+    payload = {
+        "report": {"date": "2026-12-03"},
+        "assets": {
+            "XRP": {"tier": "E", "data_available": False, "decision": "LONG",
+                    "setup_score": 90, "entry": 1.0, "stop": 0.9, "tp1": 1.2},
+        },
+        "best_setup": {},
+    }
+    out, corrections = apply_decision_engine(
+        payload, now=datetime(2026, 12, 3, tzinfo=timezone.utc))
+    assert out["assets"]["XRP"]["decision"] == "NO TRADE"
+    assert any("data_available=false" in c for c in corrections)
+
+
+def test_scoring_caps_por_dimension():
+    payload = {
+        "report": {"date": "2026-12-03"},
+        "scoring": {"macro_fundamental": 30, "structure": 22,
+                    "indicators_volume": 17, "liquidity_positioning": 12,
+                    "rr_invalidation": 18, "total": 99},
+        "assets": {
+            "BTC": {"tier": "P", "bias": 0, "decision": "WAIT",
+                    "setup_score": 50},
+        },
+    }
+    out, corrections = apply_decision_engine(
+        payload, now=datetime(2026, 12, 3, tzinfo=timezone.utc))
+    assert out["scoring"]["macro_fundamental"] == 20
+    assert out["scoring"]["total"] == 89
+    assert any("macro_fundamental" in c for c in corrections)
+
+
+def test_sincroniza_confianza_y_calidad_con_setup_score():
+    payload = {
+        "report": {"date": "2026-12-03"},
+        "assets": {
+            "BTC": {"tier": "P", "bias": 10, "decision": "NO TRADE",
+                    "setup_score": 53, "confidence": 40,
+                    "signal_quality": "A+"},
+        },
+        "best_setup": {},
+    }
+    out, corrections = apply_decision_engine(
+        payload, now=datetime(2026, 12, 3, tzinfo=timezone.utc))
+    btc = out["assets"]["BTC"]
+    assert btc["confidence"] == 53
+    assert btc["signal_quality"] == "NO TRADE"
+    assert any("confidence 40" in c for c in corrections)
+    assert any("signal_quality A+" in c for c in corrections)
+
+
+def test_sin_setup_activo_implica_no_trade():
+    payload = {
+        "report": {"date": "2026-12-03"},
+        "aggregate": {"decision": "WAIT"},
+        "assets": {
+            "BTC": {"tier": "P", "bias": 10, "decision": "WAIT",
+                    "setup_score": 55},
+            "SP500": {"tier": "P", "bias": 5, "decision": "NO TRADE",
+                      "setup_score": 50},
+        },
+        "best_setup": {},
+    }
+    out, corrections = apply_decision_engine(
+        payload, now=datetime(2026, 12, 3, tzinfo=timezone.utc))
+    assert out["aggregate"]["decision"] == "NO TRADE"
+    phrase = "NO HAY OPORTUNIDAD DEL DÍA"
+    assert any(phrase in str(x) for x in out["no_trade_conditions"])
+    assert any("sin setup activo" in c for c in corrections)
+
+
+def test_fallback_best_setup_desde_activo():
+    payload = {
+        "report": {"date": "2026-12-03"},
+        "assets": {
+            "BTC": {"tier": "P", "bias": 40, "decision": "LONG",
+                    "setup_score": 88, "entry": 100.0, "stop": 95.0,
+                    "tp1": 112.0, "tp2": 120.0, "condition": "cierre > 100"},
+            "SP500": {"tier": "P", "bias": 30, "decision": "LONG",
+                      "setup_score": 80, "entry": 5000.0, "stop": 4950.0,
+                      "tp1": 5150.0},
+        },
+        "best_setup": {},
+    }
+    out, corrections = apply_decision_engine(
+        payload, now=datetime(2026, 12, 3, tzinfo=timezone.utc))
+    best = out["best_setup"]
+    assert best["asset"] == "BTC"
+    assert best["direction"] == "LONG"
+    assert best["setup_score"] == 88
+    assert best["quality"] == "Alta"
+    assert best["stop"] == 95.0
+    assert any("best_setup vacío" in c for c in corrections)

@@ -35,6 +35,7 @@ if hasattr(sys.stdout, "reconfigure"):
 
 from modules.evaluator import (
     ASSET_EVAL_CONFIG,
+    EVAL_VERSION,
     build_perf_payload,
     evaluate_call,
     fetch_history,
@@ -98,7 +99,10 @@ def _needs_eval(e: dict, horizon: int, now: datetime) -> bool:
     existing = e.get("eval") or []
     if not e.get("evaluated") or not existing:
         return True
-    return not all(r.get("eval_version") == 2 for r in existing if isinstance(r, dict))
+    return not all(
+        r.get("eval_version") == EVAL_VERSION
+        for r in existing if isinstance(r, dict)
+    )
 
 
 def main():
@@ -244,7 +248,8 @@ def main():
     write_eval_results(EVAL_RESULTS, merged)
 
     print(f"\n  · perf.json → {PERF_JSON}")
-    print(f"  · eval_results.jsonl → {EVAL_RESULTS} ({len(merged)} filas v2)")
+    print(f"  · eval_results.jsonl → {EVAL_RESULTS} "
+          f"({len(merged)} filas v2/v{EVAL_VERSION})")
 
     if args.write:
         write_back_calls(LOGBOOK, entries, all_results)

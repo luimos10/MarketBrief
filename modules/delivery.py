@@ -914,6 +914,11 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     }}
     function fmtSigned(v) {{ return (v > 0 ? '+' : '') + v; }}
     function alphaOf(c, a) {{ return (c.charAt(0) === '#') ? c + a : c; }}
+    function esc(v) {{
+        if (v === null || v === undefined) return '';
+        return String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }}
 
     /* Acepta bias numérico (esquema rico) o string legacy */
     function biasInfo(v) {{
@@ -989,6 +994,11 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             var entry = d.entry || d.soporte;
             var stop = d.stop || d.invalidacion;
             var inval = (d.invalidacion && stop && d.invalidacion !== stop) ? d.invalidacion : null;
+            var score = (d.setup_score !== null && d.setup_score !== undefined)
+                ? Number(d.setup_score) : null;
+            var unavailable = (d.data_available === false);
+            var zoneLow = (d.entry_low !== null && d.entry_low !== undefined) ? d.entry_low : null;
+            var zoneHigh = (d.entry_high !== null && d.entry_high !== undefined) ? d.entry_high : null;
 
             // Build levels HTML
             var levelsHTML = '';
@@ -1001,7 +1011,10 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             if (d.tp1) levelsHTML += '<div class="level-row"><span>TP1</span><span class="level-val level-bull">' + fmtPrice(d.tp1) + '</span></div>';
             if (d.tp2) levelsHTML += '<div class="level-row"><span>TP2</span><span class="level-val level-bull">' + fmtPrice(d.tp2) + '</span></div>';
             if (d.confidence) levelsHTML += '<div class="level-row"><span>Confianza</span><span class="level-val">' + d.confidence + '%</span></div>';
-            if (d.signal_quality) levelsHTML += '<div class="level-row"><span>Calidad</span><span class="level-val">' + d.signal_quality + '</span></div>';
+            if (score !== null && isFinite(score)) levelsHTML += '<div class="level-row"><span>Setup score</span><span class="level-val">' + score + '/100</span></div>';
+            if (d.signal_quality) levelsHTML += '<div class="level-row"><span>Calidad</span><span class="level-val">' + esc(d.signal_quality) + '</span></div>';
+            if (zoneLow && zoneHigh) levelsHTML += '<div class="level-row"><span>Zona entrada</span><span class="level-val">' + fmtPrice(zoneLow) + ' – ' + fmtPrice(zoneHigh) + '</span></div>';
+            if (d.condition) levelsHTML += '<div class="level-row"><span>Condición</span><span class="level-val">' + esc(d.condition) + '</span></div>';
             if (d.rr) levelsHTML += '<div class="level-row"><span>R:R</span><span class="level-val">' + d.rr + '</span></div>';
             if (d.probability) levelsHTML += '<div class="level-row"><span>Prob.</span><span class="level-val">' + d.probability + '%</span></div>';
             if (d.ev_r) levelsHTML += '<div class="level-row"><span>EV</span><span class="level-val">' + d.ev_r + 'R</span></div>';
@@ -1015,7 +1028,9 @@ HTML_TEMPLATE = """<!DOCTYPE html>
                     chips += '<span class="asset-chip" style="color:' + (evNum >= 0 ? COLOR_BULL : COLOR_BEAR) + '">EV ' + fmtSigned(evNum) + 'R</span>';
                 }}
             }}
-            if (d.signal_quality) chips += '<span class="asset-chip">' + d.signal_quality + '</span>';
+            if (score !== null && isFinite(score)) chips += '<span class="asset-chip">Score ' + score + '/100</span>';
+            if (d.signal_quality) chips += '<span class="asset-chip">' + esc(d.signal_quality) + '</span>';
+            if (unavailable) chips += '<span class="asset-chip">Dato no disponible</span>';
 
             // Micro-barra de confianza
             var meterHTML = '';
@@ -1045,7 +1060,9 @@ HTML_TEMPLATE = """<!DOCTYPE html>
                     '</button>' +
                     '<div class="asset-levels" id="asset-levels-' + j + '">' + levelsHTML + '</div>';
             }} else {{
-                detailsHTML = '<div class="asset-empty">Sin niveles ni datos operativos</div>';
+                detailsHTML = unavailable
+                    ? '<div class="asset-empty">Dato no disponible en el contexto</div>'
+                    : '<div class="asset-empty">Sin niveles ni datos operativos</div>';
             }}
 
             cardsHTML +=
@@ -1061,13 +1078,65 @@ HTML_TEMPLATE = """<!DOCTYPE html>
                 '</div>';
         }}
 
+        // ── La Oportunidad del Día (best_setup v2.0) ──
+        var extraHTML = '';
+        var best = BRIEF_DATA.best_setup;
+        if (best && best.asset) {{
+            var bScore = (best.setup_score !== null && best.setup_score !== undefined)
+                ? best.setup_score
+                : ((best.score !== null && best.score !== undefined) ? best.score : null);
+            var bDir = String(best.direction || '').toUpperCase();
+            var bClass = bDir === 'LONG' ? 'setup-long' : (bDir === 'SHORT' ? 'setup-short' : 'setup-wait');
+            var bLevels = '';
+            if (best.entry !== null && best.entry !== undefined) bLevels += '<div class="level-row"><span>Entrada</span><span class="level-val level-bull">' + fmtPrice(best.entry) + '</span></div>';
+            if (best.entry_low && best.entry_high) bLevels += '<div class="level-row"><span>Zona</span><span class="level-val">' + fmtPrice(best.entry_low) + ' — ' + fmtPrice(best.entry_high) + '</span></div>';
+            if (best.condition) bLevels += '<div class="level-row"><span>Activación</span><span class="level-val">' + esc(best.condition) + '</span></div>';
+            var bStop = (best.sl !== null && best.sl !== undefined) ? best.sl : best.stop;
+            if (bStop) bLevels += '<div class="level-row"><span>Stop Loss</span><span class="level-val level-bear">' + fmtPrice(bStop) + '</span></div>';
+            if (best.tp1) bLevels += '<div class="level-row"><span>TP1</span><span class="level-val level-bull">' + fmtPrice(best.tp1) + '</span></div>';
+            if (best.tp2) bLevels += '<div class="level-row"><span>TP2</span><span class="level-val level-bull">' + fmtPrice(best.tp2) + '</span></div>';
+            if (best.rr) bLevels += '<div class="level-row"><span>R:R</span><span class="level-val">' + best.rr + '</span></div>';
+            if (best.invalidation) bLevels += '<div class="level-row"><span>Invalidación</span><span class="level-val level-muted">' + esc(best.invalidation) + '</span></div>';
+            extraHTML += '<div class="dashboard-title" style="margin-top: var(--space-lg);">La Oportunidad del Día</div>' +
+                '<div class="asset-card expanded" data-asset="' + esc(best.asset) + '">' +
+                '<div class="asset-header"><div class="asset-name">' + esc(best.asset) + '</div>' +
+                '<div class="asset-setup ' + bClass + '">' + esc(bDir || '—') + '</div></div>' +
+                (bScore !== null ? '<div class="asset-badges"><span class="asset-chip">Score ' + bScore + '/100</span>' + (best.quality ? '<span class="asset-chip">' + esc(best.quality) + '</span>' : '') + '</div>' : '') +
+                (bLevels ? '<div class="asset-levels">' + bLevels + '</div>' : '') +
+                '</div>';
+        }} else if (BRIEF_DATA.aggregate && String(BRIEF_DATA.aggregate.decision || '').toUpperCase().indexOf('NO TRADE') !== -1) {{
+            extraHTML += '<div class="dashboard-title" style="margin-top: var(--space-lg);">La Oportunidad del Día</div>' +
+                '<div class="asset-card"><div class="asset-empty">NO HAY OPORTUNIDAD DEL DÍA. NO OPERAR TAMBIÉN ES UNA DECISIÓN.</div></div>';
+        }}
+
+        // ── Noticias clave (top_news v2.0) ──
+        var news = BRIEF_DATA.top_news || [];
+        if (news.length) {{
+            var newsHTML = '<div class="dashboard-title" style="margin-top: var(--space-lg);">Noticias Clave</div>' +
+                '<div class="asset-card"><div class="asset-levels" style="display:flex;">';
+            for (var n = 0; n < news.length; n++) {{
+                var it = news[n] || {{}};
+                var t = esc(it.title || '');
+                var src = esc(it.source || '');
+                if (it.source_url && /^https?:/i.test(it.source_url)) {{
+                    t = '<a href="' + esc(it.source_url) + '" target="_blank" rel="noopener">' + t + '</a>';
+                }}
+                newsHTML += '<div class="level-row" style="flex-direction:column;align-items:flex-start;gap:2px;">' +
+                    '<span class="level-val" style="font-family:inherit;">' + (n + 1) + '. ' + t + '</span>' +
+                    (src ? '<span style="font-size:0.65rem;color:var(--text-dim);">' + src + '</span>' : '') +
+                    '</div>';
+            }}
+            newsHTML += '</div></div>';
+            extraHTML += newsHTML;
+        }}
+
         dashboard.innerHTML =
             '<div class="dashboard-title">Resumen de Activos Principales</div>' +
             '<div class="asset-grid">' + cardsHTML + '</div>' +
             '<div class="chart-wrapper">' +
             '<div class="chart-label">Sesgo por Activo</div>' +
             '<canvas id="biasChart" height="160"></canvas>' +
-            '</div>';
+            '</div>' + extraHTML;
 
         if (!window.Chart) return;
 
@@ -1169,6 +1238,21 @@ HTML_TEMPLATE = """<!DOCTYPE html>
                 html += '<div class="perf-summary sub">Sesgo (informativo): ' +
                         ((p.bias.hit / bt) * 100).toFixed(1) + '% · ' +
                         (p.bias.hit || 0) + ' hit / ' + (p.bias.miss || 0) + ' miss</div>';
+            }}
+        }}
+
+        // v2.0: rendimiento por tramo de setup score (85+, 75-84, ...)
+        if (p.by_setup_score) {{
+            var sq = [];
+            Object.keys(p.by_setup_score).forEach(function(k) {{
+                var st = p.by_setup_score[k] || {{}};
+                var tt = (st.hit || 0) + (st.miss || 0);
+                if (tt > 0 && k !== 'n/d') {{
+                    sq.push(k + ': ' + ((st.hit / tt) * 100).toFixed(1) + '% (n=' + tt + ')');
+                }}
+            }});
+            if (sq.length) {{
+                html += '<div class="perf-summary sub">Setup score: ' + sq.join(' · ') + '</div>';
             }}
         }}
 

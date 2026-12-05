@@ -34,7 +34,7 @@ def _parse_ts(value) -> datetime | None:
 
 
 def load_results(output_dir: str) -> list[dict]:
-    """Lee las filas de eval (solo v2) de eval_results.jsonl."""
+    """Lee las filas de eval v2/v3 de eval_results.jsonl."""
     path = os.path.join(output_dir, "eval_results.jsonl")
     rows = []
     try:
@@ -47,7 +47,7 @@ def load_results(output_dir: str) -> list[dict]:
                     r = json.loads(line)
                 except json.JSONDecodeError:
                     continue
-                if isinstance(r, dict) and r.get("eval_version") == 2:
+                if isinstance(r, dict) and r.get("eval_version") in (2, 3):
                     rows.append(r)
     except FileNotFoundError:
         return []

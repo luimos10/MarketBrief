@@ -75,9 +75,11 @@ Cada corrida (manual o programada) produce un informe institucional con:
 - **News & sentiment** (CryptoPanic + Finnhub, opcional con keys).
 - **Plan operativo** con 5-6 setups concretos (entrada / SL / TP1 / TP2 / R:R
   / tamaño / probabilidad).
-- **Salida JSON estructurada** (esquema rico: `report`, `regime`, `aggregate`,
-  `assets` con entry/stop/tp1/tp2/rr/ev_r, `best_setup`, `no_trade_conditions`)
-  — normalizada y persistida en `output/calls.jsonl` para evaluación posterior.
+- **Salida JSON estructurada v2.0** (`report` con analysis_time/timezone,
+  `regime`, `aggregate` con score medio, 15 `assets` con setup_score,
+  zona de entrada y condition, `scoring` 0-100, `top_news`, `macro`,
+  `best_setup` y `no_trade_conditions`) — normalizada y persistida en
+  `output/calls.jsonl` para evaluación posterior.
 - **Dashboard de rendimiento** embebido en el HTML: hit rate histórico global
   y por activo + calibración (probabilidad declarada vs acierto real).
 
@@ -191,9 +193,11 @@ Tiempo total típico: **10-15s en cold cache, <1s en warm cache.**
      **MATRIZ DE CORRELACIÓN**, **MÉTRICAS ADICIONALES** (z-score / drawdown /
      volatilidad), **OPTIONS FLOW**, **COT REPORT**, **LIQUIDACIONES 24h**,
      **FUNDING RÉGIMEN**, **EVENTOS MACRO HOY**, **NEWS & SENTIMENT**.
-   - Anexa el template editable (`Prompt Maestro` .md, `prompt_template.txt` o
-     `prompt_template_v2.txt`). Si es el `Prompt Maestro` (.md) no se anexa el
-     esquema JSON legado: ya lo define el propio template (esquema rico).
+   - Anexa el template editable (`Prompt Maestro — Daily Market Intelligence
+     & Trading Opportunities.md` por defecto, o el legacy
+     `Prompt Maestro — Institutional...md` para A/B). Si es un `Prompt
+     Maestro` (.md) no se anexa el esquema JSON legado: el contrato v2.0 ya
+     viaja dentro del propio template (anexo técnico).
    - Inyecta `Versión prompt: vX.X` para tracking.
 
 4. **Generación con LLM** (`modules/brief_generator.py`)
@@ -259,9 +263,10 @@ MarketBrief/
 ├── brief.py                       # Orquestador principal (CLI entry)
 ├── config.py                      # Variables, símbolos, paths, timezone
 ├── evaluate_calls.py              # CLI del evaluador v3 (decisión + niveles + R)
-├── prompt_template.txt            # Template v1 (A/B)
-├── prompt_template_v2.txt         # Template v2 (A/B testing)
-├── Prompt Maestro — … .md         # Template por defecto (esquema rico)
+├── prompt_template.txt            # Template legacy v1 (A/B)
+├── prompt_template_v2.txt         # Template legacy v2 (A/B, deprecado)
+├── Prompt Maestro — Daily Market Intelligence & Trading Opportunities.md  # Default v2.0
+├── Prompt Maestro — Institutional Pre-Market Trading Intelligence Engine.md  # Legacy v1.5 (rollback/A-B)
 ├── requirements.txt
 ├── install_scheduled_task.ps1     # Tarea programada Windows
 ├── remove_scheduled_task.ps1
@@ -388,8 +393,9 @@ Todas configuradas en `.env`. Las marcadas como `(opcional)` se omiten gracefull
 
 | Variable | Default | Descripción |
 |----------|---------|-------------|
-| `PROMPT_VERSION` | `v1.5` | Tag inyectado en cada brief + logbook |
-| `PROMPT_AB_ENABLED` | `false` | Si `true`, alterna 50/50 entre `prompt_template.txt` y `prompt_template_v2.txt` |
+| `PROMPT_VERSION` | `v2.0` | Tag inyectado en cada brief + logbook |
+| `PROMPT_SCHEMA_VERSION` | `2.0` | Versión del contrato JSON v2.0 |
+| `PROMPT_AB_ENABLED` | `false` | Si `true`, alterna 50/50 entre el Prompt Maestro v2.0 y el legacy v1.5 |
 
 ---
 
@@ -461,29 +467,45 @@ Cada corrida produce:
 > brief). El HTML los reutiliza: `brief.py` lee `perf.json` y lo inyecta en el
 > dashboard de rendimiento.
 
-### Esquema del JSON estructurado (rico)
+### Esquema del JSON estructurado (v2.0)
 
 ```json
 {
-  "report":  { "date": "2026-05-25", "market_bias": "Alcista|Bajista|Neutral",
-               "market_leader": "BTC|Nasdaq|...", "model": "gemini",
-               "prompt_version": "v1.5" },
+  "report":  { "date": "2026-05-25", "analysis_time": "08:30",
+               "timezone": "America/New_York",
+               "market_bias": "Alcista|Bajista|Neutral|Mixto",
+               "market_leader": "BTC|...", "environment": "risk-on|...",
+               "model": "gemini", "prompt_version": "v2.0" },
   "regime":  { "primary": "...", "secondary": "...", "confidence": null },
-  "aggregate": { "main_assets_average_bias": 0, "decision": "..." },
+  "aggregate": { "main_assets_average_bias": 0,
+                 "main_assets_average_score": 0,
+                 "decision": "LONG|SHORT|WAIT|NO TRADE" },
   "assets": {
-    "BTC":    { "tier": "P", "price": 0, "bias": 0, "confidence": 0,
-                "signal_quality": "A+", "decision": "LONG|SHORT|WAIT|NO TRADE",
-                "entry": 0, "stop": 0, "tp1": 0, "tp2": 0,
+    "BTC":    { "tier": "P", "data_available": true, "price": 0,
+                "bias": 0, "setup_score": 0, "confidence": 0,
+                "signal_quality": "A+|A|B|C|NO TRADE",
+                "decision": "LONG|SHORT|WAIT|NO TRADE",
+                "entry_low": 0, "entry_high": 0, "condition": "",
+                "stop": 0, "tp1": 0, "tp2": 0,
                 "rr": 0, "probability": 0, "ev_r": 0 },
     "SP500":  { "tier": "P", "...": "..." },
     "NASDAQ": { "tier": "P" }, "GOLD": { "tier": "P" }, "OIL": { "tier": "P" },
     "DXY":    { "tier": "M" }, "VIX": { "tier": "M" }, "US10Y": { "tier": "M" },
     "ETH":    { "tier": "W" }, "SOL": { "tier": "W" },
-    "SILVER": { "tier": "W" }, "US02Y": { "tier": "W" }
+    "SILVER": { "tier": "W" }, "US02Y": { "tier": "W" },
+    "XRP":    { "tier": "E" }, "BRENT": { "tier": "E" }, "DOW": { "tier": "E" }
   },
+  "scoring": { "macro_fundamental": 0, "structure": 0,
+               "indicators_volume": 0, "liquidity_positioning": 0,
+               "rr_invalidation": 0, "total": 0 },
+  "top_news": [ { "rank": 1, "title": "", "source_url": "" } ],
+  "macro": { "fed_policy": "", "...": "..." },
   "intermarket": { "btc_vs_nasdaq": "", "dxy_vs_gold_btc": "",
                    "vix_signal": "", "watchlist_signal": "" },
-  "catalysts": [], "risks": [], "best_setup": { "...": "..." },
+  "catalysts": [], "risks": [], "best_setup": { "asset": "",
+                   "direction": "LONG|SHORT", "quality": "Alta|Media|Baja",
+                   "setup_score": 0, "entry_low": 0, "entry_high": 0,
+                   "sl": 0, "tp1": 0, "tp2": 0, "rr": 0 },
   "no_trade_conditions": []
 }
 ```
@@ -624,17 +646,18 @@ El workflow de GitHub Actions los corre antes de evaluar y generar el brief.
 
 ## A/B testing de prompts
 
-1. Edita `prompt_template_v2.txt` con tu variante.
-2. Pon `PROMPT_AB_ENABLED=true` en `.env`.
-3. Cada corrida rota aleatoriamente entre v1 y v2 (50/50) y registra la
-   versión en el logbook.
+1. El default es el Prompt Maestro v2.0 (esquema v2.0). El legacy v1.5 se
+   conserva en `Prompt Maestro — Institutional Pre-Market Trading
+   Intelligence Engine.md`.
+2. Pon `PROMPT_AB_ENABLED=true` en `.env` para alternar 50/50 entre ambos.
+3. Cada corrida registra la versión (`v2.0` o `v1.5-legacy`) en el logbook.
 4. Tras 14-30 días, ejecuta:
 
 ```powershell
 .\venv\Scripts\python.exe evaluate_calls.py --by-version --last 30
 ```
 
-5. Adopta el ganador como `prompt_template.txt` y desactiva A/B.
+5. Adopta el ganador en `config.PROMPT_FILE` y desactiva A/B.
 
 ---
 

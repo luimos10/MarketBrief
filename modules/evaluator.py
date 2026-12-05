@@ -32,7 +32,7 @@ from modules.logbook import normalize_structured
 
 logger = logging.getLogger("MarketBrief")
 
-EVAL_VERSION = 2
+EVAL_VERSION = 3
 
 # Config por activo: ticker de historia, umbral direccional (% relativo) y
 # costo round-trip asumido (% del precio). Los umbrales reflejan la vol
@@ -56,6 +56,12 @@ ASSET_EVAL_CONFIG = {
                "threshold_pp": 0.05, "cost_pp": 0.01, "max_pp": 0.50},
     "US02Y":  {"yf": "2YY=F", "interval": "1d", "unit": "pp",
                "threshold_pp": 0.05, "cost_pp": 0.01, "max_pp": 0.50},
+    # Activos extendidos del contrato v2.0. El pipeline no los alimenta,
+    # pero si el LLM aporta niveles verificados se pueden evaluar.
+    "XRP":    {"binance": "XRPUSDT", "yf_fallback": "XRP-USD",
+               "threshold_pct": 1.50, "cost_pct": 0.15, "max_move_pct": 35},
+    "BRENT":  {"yf": "BZ=F",      "threshold_pct": 0.80, "cost_pct": 0.08, "max_move_pct": 20},
+    "DOW":    {"yf": "^DJI",      "threshold_pct": 0.40, "cost_pct": 0.05, "max_move_pct": 10},
 }
 
 # Features del logbook que se copian a la fila de evaluación (prefijo f_)
@@ -65,7 +71,8 @@ _FEATURE_COPY_KEYS = (
     "rsi14", "atr14_pct", "vol_realized_30d_pct", "max_drawdown_30d_pct",
     "z_score_30d", "ema_alignment", "adx14", "trend_strength", "macd_state",
     "bb_percent", "price_vs_ema200_pct", "bias_score", "risk_pct",
-    "risk_atr", "tp1_rr", "entry_vs_price_pct",
+    "risk_atr", "tp1_rr", "entry_vs_price_pct", "setup_score",
+    "entry_zone_width_pct",
 )
 
 BINANCE_HISTORY_PAIRS = {
@@ -329,9 +336,19 @@ def evaluate_asset_call(asset: str, call: dict, snapshot_price: float | None,
         cost = float(cfg.get("cost_pct", DEFAULT_COST_PCT))
         max_move = float(cfg.get("max_move_pct", 50.0))
 
-    bias = _bias_to_direction(call.get("bias") or call.get("sesgo"))
+    raw_bias = call.get("bias")
+    if raw_bias is None:
+        raw_bias = call.get("sesgo")
+    bias = _bias_to_direction(raw_bias)
+    entry_low = _to_float(call.get("entry_low"))
+    entry_high = _to_float(call.get("entry_high"))
+    if (entry_low is not None and entry_high is not None
+            and entry_low > entry_high):
+        entry_low, entry_high = entry_high, entry_low
     entry = _to_float(call.get("entry") or call.get("soporte")
                       or call.get("precio_referencia"))
+    if entry is None and entry_low is not None and entry_high is not None:
+        entry = (entry_low + entry_high) / 2
     stop = _to_float(call.get("stop") or call.get("invalidacion"))
     tp1 = _to_float(call.get("tp1"))
     tp2 = _to_float(call.get("tp2"))
@@ -354,6 +371,10 @@ def evaluate_asset_call(asset: str, call: dict, snapshot_price: float | None,
 
     if snapshot_price:
         result["snapshot_price"] = snapshot_price
+    if entry is not None:
+        result["entry_used"] = entry
+    if entry_low is not None and entry_high is not None:
+        result["entry_zone"] = [entry_low, entry_high]
 
     # ── 1) Movimiento al cierre del horizonte ──
     exit_price = None
@@ -448,8 +469,12 @@ def evaluate_asset_call(asset: str, call: dict, snapshot_price: float | None,
         hi, lo = bar["high"], bar["low"]
 
         if not filled:
-            # Fill sólo si el precio operó el nivel de entrada.
-            if lo <= entry <= hi:
+            # Fill si el precio operó la zona de entrada (o el nivel único).
+            if entry_low is not None and entry_high is not None:
+                in_zone = (lo <= entry_high and hi >= entry_low)
+            else:
+                in_zone = (lo <= entry <= hi)
+            if in_zone:
                 filled = True
             else:
                 continue
@@ -564,10 +589,14 @@ def evaluate_call(entry: dict, histories: dict, horizon_hours: int = 24,
         r["eval_version"] = EVAL_VERSION
 
         conf = _to_float(call.get("confidence"))
+        if conf is None:
+            conf = _to_float(call.get("setup_score"))
         if conf is not None:
             r["confidence_declared"] = conf
         if call.get("signal_quality"):
             r["signal_quality"] = call["signal_quality"]
+        if call.get("setup_score") is not None:
+            r["setup_score_declared"] = _to_float(call.get("setup_score"))
 
         feat = features_root.get(alias) or {}
         if isinstance(feat, dict):
@@ -666,6 +695,20 @@ def _bucket_bias(value) -> str:
     return "neutral (-25..25)"
 
 
+def _bucket_setup_score(value) -> str:
+    """Buckets del sistema de puntuación 0-100 del prompt v2.0."""
+    x = _to_float(value)
+    if x is None:
+        return "n/d"
+    if x >= 85:
+        return "85-100 (A+)"
+    if x >= 75:
+        return "75-84 (A)"
+    if x >= 70:
+        return "70-74 (B)"
+    return "<70 (descartar)"
+
+
 def build_perf_payload(results: list[dict], by_version: bool = True) -> dict:
     """Convierte registros de eval en el payload agregado del dashboard HTML."""
     overall = _empty_stats()
@@ -677,6 +720,7 @@ def build_perf_payload(results: list[dict], by_version: bool = True) -> dict:
     by_probability = defaultdict(_empty_stats)
     by_confidence = defaultdict(_empty_stats)
     by_quality = defaultdict(_empty_stats)
+    by_setup_score = defaultdict(_empty_stats)
     by_risk_atr = defaultdict(_empty_stats)
     by_bias = defaultdict(_empty_stats)
     asset_exec = defaultdict(
@@ -708,6 +752,8 @@ def build_perf_payload(results: list[dict], by_version: bool = True) -> dict:
         _add(by_confidence[_bucket_confidence(
             r.get("confidence_declared"))], r.get("hit"))
         _add(by_quality[r.get("signal_quality") or "n/d"], r.get("hit"))
+        _add(by_setup_score[_bucket_setup_score(
+            r.get("setup_score_declared"))], r.get("hit"))
         _add(by_risk_atr[_bucket_risk_atr(
             r.get("f_risk_atr"))], r.get("hit"))
         _add(by_bias[_bucket_bias(r.get("f_bias_score"))], r.get("hit"))
@@ -773,6 +819,7 @@ def build_perf_payload(results: list[dict], by_version: bool = True) -> dict:
             "by_probability": _buckets(by_probability),
             "by_confidence": _buckets(by_confidence),
             "by_quality": _buckets(by_quality),
+            "by_setup_score": _buckets(by_setup_score),
             "by_risk_atr": _buckets(by_risk_atr),
             "by_bias": _buckets(by_bias),
             "execution": execution,
@@ -819,7 +866,11 @@ def write_back_calls(path: str, entries: list[dict], results: list[dict]) -> Non
 
 
 def load_eval_results(path: str) -> list[dict]:
-    """Carga sólo filas v2. Las legacy tenían el bug de horizonte."""
+    """Carga filas v2/v3 (las v1 tenían el bug de horizonte).
+
+    Se conservan las v2 para no perder el histórico al migrar a v3; el
+    dashboard las separa por `prompt_version`.
+    """
     if not os.path.exists(path):
         return []
     rows = []
@@ -832,7 +883,7 @@ def load_eval_results(path: str) -> list[dict]:
                 r = json.loads(line)
             except json.JSONDecodeError:
                 continue
-            if r.get("eval_version") == EVAL_VERSION:
+            if r.get("eval_version") in (2, EVAL_VERSION):
                 rows.append(r)
     return rows
 

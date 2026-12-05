@@ -27,7 +27,9 @@ FINNHUB_API_KEY = os.getenv("FINNHUB_API_KEY", "")
 # ═══════════════════════════════════════════════════════
 # VERSIONADO DEL PROMPT (para tracking de alpha)
 # ═══════════════════════════════════════════════════════
-PROMPT_VERSION = os.getenv("PROMPT_VERSION", "v1.5")
+PROMPT_VERSION = os.getenv("PROMPT_VERSION", "v2.0")
+# Versión del contrato JSON que consume logbook/dashboard/evaluator.
+PROMPT_SCHEMA_VERSION = os.getenv("PROMPT_SCHEMA_VERSION", "2.0")
 
 # FRED (St. Louis Fed) - macro liquidez + yield curve. Free en
 # https://fred.stlouisfed.org/docs/api/api_key.html (registro 1 min).
@@ -47,10 +49,10 @@ GEMINI_FALLBACK_MODELS = [
     ).split(",")
     if m.strip()
 ]
-# MAX_TOKENS: techo de output del LLM. El template Prompt Maestro (v1.5)
-# puede consumir ~16K tokens de salida; 32768 deja margen para evitar
-# truncamiento (finish_reason=MAX_TOKENS).
-MAX_TOKENS = int(os.getenv("MAX_TOKENS", "32768"))
+# MAX_TOKENS: techo de output del LLM. El Prompt Maestro v2.0 (14 secciones
+# + 5 noticias + análisis multitemporal + anexo JSON) consume más salida
+# que v1.5; 49152 deja margen para evitar truncamiento (MAX_TOKENS).
+MAX_TOKENS = int(os.getenv("MAX_TOKENS", "49152"))
 
 # Groq (fallback multi-proveedor ultra-rápido en LPUs)
 # Modelo de prueba manual; para producción puede usarse Muse Spark Open:
@@ -136,7 +138,9 @@ DELIVERY_METHOD = os.getenv("DELIVERY_METHOD", "html")
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 OUTPUT_DIR = os.path.join(BASE_DIR, "output")
 LOGS_DIR = os.path.join(BASE_DIR, "logs")
-PROMPT_FILE = os.path.join(BASE_DIR, "Prompt Maestro — Institutional Pre-Market Trading Intelligence Engine.md")
+PROMPT_FILE = os.path.join(BASE_DIR, "Prompt Maestro — Daily Market Intelligence & Trading Opportunities.md")
+# Prompt v1.5 conservado para rollback y para el A/B opcional.
+PROMPT_FILE_V1 = os.path.join(BASE_DIR, "Prompt Maestro — Institutional Pre-Market Trading Intelligence Engine.md")
 
 # ═══════════════════════════════════════════════════════
 # TIMEZONE
