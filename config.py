@@ -139,8 +139,6 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 OUTPUT_DIR = os.path.join(BASE_DIR, "output")
 LOGS_DIR = os.path.join(BASE_DIR, "logs")
 PROMPT_FILE = os.path.join(BASE_DIR, "Prompt Maestro — Daily Market Intelligence & Trading Opportunities.md")
-# Prompt v1.5 conservado para rollback y para el A/B opcional.
-PROMPT_FILE_V1 = os.path.join(BASE_DIR, "Prompt Maestro — Institutional Pre-Market Trading Intelligence Engine.md")
 
 # ═══════════════════════════════════════════════════════
 # TIMEZONE

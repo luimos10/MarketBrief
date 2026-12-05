@@ -26,8 +26,7 @@ Ver [Ejecución automática](#ejecución-automática-en-la-nube-github-actions).
 8. [Uso](#uso)
 9. [Outputs generados](#outputs-generados)
 10. [Logbook y evaluación de calls](#logbook-y-evaluación-de-calls)
-11. [A/B testing de prompts](#ab-testing-de-prompts)
-12. [Caché y rendimiento](#caché-y-rendimiento)
+11. [Caché y rendimiento](#caché-y-rendimiento)
 13. [Ejecución automática en la nube (GitHub Actions)](#ejecución-automática-en-la-nube-github-actions)
 14. [Troubleshooting](#troubleshooting)
 15. [Skills de diseño para OpenCode](#skills-de-diseño-para-opencode)
@@ -266,7 +265,6 @@ MarketBrief/
 ├── prompt_template.txt            # Template legacy v1 (A/B)
 ├── prompt_template_v2.txt         # Template legacy v2 (A/B, deprecado)
 ├── Prompt Maestro — Daily Market Intelligence & Trading Opportunities.md  # Default v2.0
-├── Prompt Maestro — Institutional Pre-Market Trading Intelligence Engine.md  # Legacy v1.5 (rollback/A-B)
 ├── requirements.txt
 ├── install_scheduled_task.ps1     # Tarea programada Windows
 ├── remove_scheduled_task.ps1
@@ -395,7 +393,7 @@ Todas configuradas en `.env`. Las marcadas como `(opcional)` se omiten gracefull
 |----------|---------|-------------|
 | `PROMPT_VERSION` | `v2.0` | Tag inyectado en cada brief + logbook |
 | `PROMPT_SCHEMA_VERSION` | `2.0` | Versión del contrato JSON v2.0 |
-| `PROMPT_AB_ENABLED` | `false` | Si `true`, alterna 50/50 entre el Prompt Maestro v2.0 y el legacy v1.5 |
+
 
 ---
 
@@ -644,20 +642,6 @@ El workflow de GitHub Actions los corre antes de evaluar y generar el brief.
 
 ---
 
-## A/B testing de prompts
-
-1. El default es el Prompt Maestro v2.0 (esquema v2.0). El legacy v1.5 se
-   conserva en `Prompt Maestro — Institutional Pre-Market Trading
-   Intelligence Engine.md`.
-2. Pon `PROMPT_AB_ENABLED=true` en `.env` para alternar 50/50 entre ambos.
-3. Cada corrida registra la versión (`v2.0` o `v1.5-legacy`) en el logbook.
-4. Tras 14-30 días, ejecuta:
-
-```powershell
-.\venv\Scripts\python.exe evaluate_calls.py --by-version --last 30
-```
-
-5. Adopta el ganador en `config.PROMPT_FILE` y desactiva A/B.
 
 ---
 

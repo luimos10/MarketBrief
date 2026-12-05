@@ -134,28 +134,8 @@ def main():
     logger.info("━━━ PASO 2/4: Construyendo prompt ━━━")
     from modules.prompt_builder import load_prompt_template, build_full_prompt, get_system_prompt
 
-    ab_enabled = os.getenv("PROMPT_AB_ENABLED", "false").lower() in (
-        "1", "true", "yes", "on")
     chosen_template_path = config.PROMPT_FILE
-    chosen_version = getattr(config, "PROMPT_VERSION", "v1.2")
-
-    if ab_enabled:
-        v1_path = getattr(config, "PROMPT_FILE_V1", "")
-        if v1_path and os.path.exists(v1_path):
-            import random
-            if random.random() < 0.5:
-                chosen_template_path = v1_path
-                chosen_version = "v1.5-legacy"
-                logger.info("[A/B] template legacy v1.5 seleccionado aleatoriamente")
-            else:
-                logger.info("[A/B] template v2.0 seleccionado aleatoriamente")
-            # Pisar PROMPT_VERSION temporalmente para que el logbook lo registre
-            os.environ["PROMPT_VERSION"] = chosen_version
-            config.PROMPT_VERSION = chosen_version
-        else:
-            logger.warning(
-                "PROMPT_AB_ENABLED=true pero no existe el prompt legacy — "
-                "usando template default v2.0")
+    chosen_version = getattr(config, "PROMPT_VERSION", "v2.0")
 
     logger.info(f"Template: {os.path.basename(chosen_template_path)} "
                 f"(versión {chosen_version})")
