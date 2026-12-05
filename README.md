@@ -511,7 +511,8 @@ Cada corrida produce:
 > **Compatibilidad.** `modules/logbook.normalize_structured` unifica cualquier
 > esquema al rico. Acepta también el legacy v1.4 (`principales` +
 > `macro_context`, con `sesgo`/`soporte`/`invalidacion`/`setup`) y v1.3
-> (`activos`). Los campos `tier` se derivan por activo (P/M/W).
+> (`activos`). Los campos `tier` se derivan por activo (P/M/W/E). El tier E
+> requiere agregar el símbolo a `config.py` antes de usarse en el brief.
 
 ---
 
@@ -807,7 +808,8 @@ dispara el aviso de fallo por Telegram).
 
 > Si Gemini falla por cuota (`RESOURCE_EXHAUSTED`) con Google Search activo, el
 > cliente reintenta inmediatamente **sin** grounding antes de saltar al modelo
-> siguiente de la cadena.
+> siguiente de la cadena. El primer fallback es `gemini-3.5-flash` (definido en
+> `config.py` y `.env.example`).
 
 Si **toda** la cadena Gemini falla, se activa el fallback externo con
 OpenRouter (`OPENROUTER_MODEL`) y después con Groq (`GROQ_MODEL`). Si no hay

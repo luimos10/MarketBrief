@@ -1,252 +1,255 @@
 # AGENTS.md — Market Brief Engine
 
-Sistema de trabajo ordenado para este proyecto. Úsalo como referencia cada vez que vayas a tocar código, abrir un PR o desplegar. Objetivo: avanzar rápido **sin romper el brief, el logbook ni el dashboard de rendimiento**.
+Instrucciones para agentes de código (y para humanos) que modifiquen este repo.
+El `README.md` explica qué hace el sistema; este archivo define **cómo cambiarlo**.
+
+Si el código contradice este archivo o el `README.md`, avisa **antes** de decidir
+cuál es el correcto.
 
 ---
 
-## 1. Resumen de mejoras (últimos cambios de código)
+## 1. Proyecto en breve
 
-Los commits con `[skip ci` son corridas automáticas de `output/` (logbook) y **no** cuentan como cambios de código. Los últimos cambios reales de funcionalidad son:
+Motor de briefing pre-market en Python: recolecta datos multi-asset, calcula
+indicadores y bias scores deterministas, genera el informe con un LLM, lo
+entrega (Markdown, HTML, Telegram) y registra cada call para medir su hit rate.
+
+Corre en GitHub Actions de lunes a viernes, antes de Tokio, Londres y Nueva York,
+disparado por cron-job.org (`workflow_dispatch` sobre `main`). Es un sistema en
+producción: un error en `main` puede dejarlo sin brief.
+
+### Prioridades, en orden
+
+1. **Datos y mediciones correctos.**
+2. **Que el brief llegue siempre**, aunque falle una fuente o un modelo.
+3. **Código simple y fácil de cambiar.**
+4. **Velocidad y costo** (tokens, cuota de APIs).
+
+---
+
+## 2. Comandos (Windows, PowerShell)
+
+```powershell
+python -m venv venv
+.\venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+
+.\venv\Scripts\python.exe -m pytest -q                      # check obligatorio, sin red
+.\venv\Scripts\python.exe brief.py --html --no-open         # corrida real (pedir permiso)
+.\venv\Scripts\python.exe evaluate_calls.py                 # evaluación sin write-back
+```
+
+### Efectos secundarios
+
+- `brief.py` consume cuota de APIs y agrega una entrada a `output/calls.jsonl`.
+  Una corrida de prueba contamina las métricas: **no ejecutarlo sin permiso** y
+  **no commitear lo que genere**.
+- `brief.py` sin flags entrega según `DELIVERY_METHOD`. No usar `--telegram` ni
+  `--both` salvo que se pida.
+- `evaluate_calls.py` sin `--write` igualmente regenera `output/perf.json` y
+  `output/eval_results.jsonl`. `--write` además modifica `calls.jsonl`.
+
+---
+
+## 3. Flujo de trabajo obligatorio
+
+1. **Entender:** leer los módulos afectados y sus tests antes de editar.
+2. **Planear:** si el cambio toca más de 2 módulos, un esquema de datos, el
+   evaluador o el workflow, proponer el plan y esperar aprobación.
+3. **Rama:** partir de `main` actualizado: `feat/…`, `fix/…`, `refactor/…`,
+   `chore/…`. **Nunca trabajar en `main`.**
+4. **Cambiar:** un objetivo por PR. No mezclar refactor con cambios de
+   comportamiento.
+5. **Verificar:** `pytest -q` en verde. Todo bug corregido lleva un test que lo
+   habría detectado.
+6. **PR:** solo cuando **luimos** lo pida. Incluir qué cambia, por qué, cómo se
+   probó, riesgos y cómo revertir.
+7. **CI en verde → luimos hace el merge.**
+
+### Prohibido sin permiso explícito
+
+Abrir PRs, hacer push o merge a `main`, force-push, disparar el workflow o
+enviar mensajes reales (Telegram).
+
+El commit de `output/` que hace el workflow es parte del sistema; no replicarlo
+a mano.
+
+---
+
+## 4. Dónde va cada cambio
+
+| Si el cambio es sobre… | Va en… |
+|------------------------|--------|
+| CLI y orquestación (sin lógica de negocio) | `brief.py` |
+| Variables, símbolos, rutas, zona horaria | `config.py` |
+| Fuentes de datos | `modules/data_fetcher.py`, `options_flow.py`, `news_sentiment.py`, `cot_report.py` |
+| TTL y caché | `modules/cache.py` |
+| Indicadores y bias | `modules/indicators.py`, `bias_engine.py` |
+| rr, ev_r, aggregate, decision | `modules/decision_engine.py` |
+| Contexto del LLM | `modules/prompt_builder.py` y el `Prompt Maestro` |
+| Modelos, reintentos, fallback | `modules/brief_generator.py` |
+| Esquema JSON y logbook | `modules/logbook.py` |
+| Medición de resultados | `modules/evaluator.py`, `performance_feedback.py` |
+| HTML, dashboard, Telegram | `modules/delivery.py` |
+| Sesiones y nombres de archivo | `modules/session.py` |
+| CI en PR | `.github/workflows/ci.yml` |
+| CI en producción | `.github/workflows/market-brief.yml` |
+
+---
+
+## 5. Invariantes (no romper)
+
+### Datos y cálculo
+
+- **El LLM interpreta; Python calcula.** Indicadores, scores y métricas nunca
+  dependen del modelo. Los niveles que proponga se validan en
+  `decision_engine.py`.
+- Un dato ausente es `None`, nunca `0` ni un valor inventado. Mantener la
+  sanitización (`_sanitize_node`) y la redistribución de pesos del bias engine.
+- Yields en **puntos porcentuales**. No mezclar tickers de escalas distintas
+  (`^IRX` vs `2YY=F`).
+- Fechas con zona horaria (`zoneinfo`); no sumar offsets a mano.
+
+### Logbook y evaluación
+
+- `output/calls.jsonl` es **append-only**: no borrar, reordenar ni editar a
+  mano. La única reescritura permitida es el write-back del evaluador.
+- Se deben seguir leyendo los esquemas v1.3, v1.4 y v2.0.
+- El evaluador no usa información posterior al horizonte. Mantener fill
+  obligatorio, stop primero en empate y costos restados.
+- Cambiar reglas de evaluación rompe la comparabilidad del hit rate: pedir
+  aprobación y documentar desde qué fecha rige.
+
+### Prompt
+
+- Todo cambio de contenido del Prompt Maestro sube `PROMPT_VERSION`.
+- Cambiar el contrato JSON sube además `PROMPT_SCHEMA_VERSION` y obliga a
+  revisar `prompt`, `logbook.py`, `decision_engine.py`, `evaluator.py`,
+  `delivery.py` y tests.
+- No relajar las reglas de riesgo (máximo 2% del capital por operación,
+  R:R mínimo 2:1) sin que luimos lo pida.
+
+### Resiliencia y seguridad
+
+- Una fuente caída omite su sección y deja un log; no aborta el brief.
+- Toda llamada de red tiene timeout y reintentos acotados.
+- Conservar los fallbacks por geobloqueo de Binance y la cadena de modelos.
+- **Nunca** imprimir, loguear ni commitear `.env`, API keys, tokens o chat IDs.
+- El texto de la IA y de las noticias es no confiable: mantener el escape de
+  HTML.
+
+---
+
+## 6. Recetas para crecer
+
+### Nueva fuente de datos
+
+1. Fetcher aislado con `@cached("categoria")`, timeout y `None` ante fallo.
+2. Registrar el TTL en `cache.py` y la tarea en `collect_all_data`.
+3. Confirmar que responda desde GitHub Actions, no solo en local.
+4. Pasarla al prompt solo si aporta a una decisión del brief.
+5. Variable nueva: `config.py`, `.env.example`, `README`, `secrets` y `env:`
+   del workflow.
+6. Tests con respuestas simuladas: éxito, vacío y error.
+
+### Nuevo activo
+
+Símbolo y tier en `config.py`; revisar indicadores, bias, esquema,
+`ASSET_EVAL_CONFIG` (umbral y costo), historial de precios del evaluador,
+dashboard y tests. Si obliga a editar listas repetidas, proponer un registro
+único de activos.
+
+### Nuevo proveedor LLM
+
+Misma interfaz y manejo de errores que los actuales; el título y el logbook
+deben registrar el modelo que realmente respondió.
+
+### Cambio visual
+
+Editar `modules/delivery.py`, **nunca** `output/*.html`. En OpenCode, usar los
+skills `frontend-design`, `design-system` y `frontend-review`
+(`.opencode/skills/`).
+
+---
+
+## 7. Estándares de código
+
+- Type hints y docstring breve en funciones nuevas o modificadas.
+- Lógica pura separada de la red y del disco, para poder testearla.
+- `logging` en vez de `print` (salvo la salida de la CLI). Sin `except: pass`.
+- Umbrales y pesos como constantes con nombre, sin números mágicos.
+- Preferir la biblioteca estándar. Una dependencia nueva se justifica y se
+  anota en `requirements.txt`.
+- No reescribir módulos completos si basta un cambio localizado.
+
+---
+
+## 8. Eficiencia
+
+- Medir antes de optimizar: duración por etapa, tamaño del prompt, tokens,
+  fallbacks.
+- Reusar datos ya descargados; no repetir llamadas dentro de una corrida.
+- Al prompt van datos resumidos, no series crudas. Avisar si un cambio aumenta
+  de forma notable su tamaño.
+- No agregar paralelismo, colas ni base de datos sin un problema medido.
+
+---
+
+## 9. Definición de terminado
+
+- [ ] Cumple lo pedido y nada más.
+- [ ] `pytest -q` en verde, con tests nuevos si cambió el comportamiento.
+- [ ] El diff no incluye secretos ni archivos de `output/`.
+- [ ] `README`, `.env.example` y workflow actualizados si corresponde.
+- [ ] Reporte final: qué cambió, qué se probó, qué no se probó y riesgos.
+
+---
+
+## 10. Deuda conocida (verificar contra el código)
+
+Una a la vez, cada una en su PR y solo cuando luimos la pida.
+
+| Ítem | Detalle |
+|------|---------|
+| CI en PR | El workflow de producción solo usa `workflow_dispatch`, así que los tests corren recién en producción. `.github/workflows/ci.yml` ya existe con `on: pull_request` que ejecuta `pytest` sin secretos. |
+| Fallback Gemini | Unificado: `config.py`, `.env.example` y `README.md` usan `gemini-3.5-flash` como primer fallback de la cadena Gemini. |
+| Tiers | El esquema JSON acepta `P/M/W/E`. `config.py` define P, M y W. El tier E requiere agregar el símbolo a `config.py` antes de usarse. |
+
+---
+
+## 11. Resumen de mejoras recientes (últimos cambios de código)
+
+Los commits con `[skip ci` son corridas automáticas de `output/` (logbook) y
+no cuentan como cambios de código. Los últimos cambios reales son:
 
 | Commit | Fecha | Qué cambió |
 |--------|-------|------------|
-| `c1b32fd` | 2026-11-04 | **feat: integrar OpenRouter y modelo Nemotron 3 Ultra** — `modules/brief_generator.py`, `config.py`, `.env.example`, `brief.py`, `README.md` + tests |
-| `50e114e` | 2026-11-04 | **feat: fallback Groq multi-proveedor y modelo configurable** — cadena externa OpenAI-compatible, `--model` en CLI, `AI_MODEL`, `OPENROUTER_MODEL`, `GROQ_MODEL` |
-| `4a931f4` | 2026-11-04 | **docs: documentar Groq y configuración de modelos de IA** — README (sección IA, fallbacks, límites de tokens) |
+| `c1b32fd` | 2026-11-04 | feat: integrar OpenRouter y modelo Nemotron 3 Ultra |
+| `50e114e` | 2026-11-04 | feat: fallback Groq multi-proveedor y modelo configurable |
+| `4a931f4` | 2026-11-04 | docs: documentar Groq y configuración de modelos de IA |
 
-### Qué ha mejorado desde esos cambios
+### Qué ha mejorado
 
-1. **Fallback multi-proveedor de IA.** Ya no depende solo de Gemini. La cadena es:
-   - Primario: **Gemini** (cadena interna de modelos + 2 pasadas con ~60s de espera por cuota).
-   - Si toda la cadena Gemini falla: **OpenRouter** (`nvidia/nemotron-3-ultra-550b-a55b:free`, 1M de contexto).
-   - Si OpenRouter falla o no hay key: **Groq** (`llama-3.3-70b-versatile`, `muse-spark-open`, `gpt-oss-120b` con conmutación automática 403/404).
-   - El título, el footer y el banner de contingencia del HTML muestran el modelo que **realmente** generó el brief.
-
-2. **Modelo configurable.** Se elige por `AI_MODEL` en `.env` y se sobrescribe con `brief.py --model {gemini,groq,openrouter}`. `OPENROUTER_MODEL` y `GROQ_MODEL` son sobrescribibles por variable de entorno.
-
-3. **Más cobertura de tests.** `tests/test_brief_generator.py` cubre fallbacks entre proveedores, selección de modelos y reparación de JSON truncado.
-
-4. **Tolerancia al truncamiento de salida.** `_repair_md_json_and_cierre()` en `brief.py` cierra bloques ```json sin cerrar y añade las secciones 13 (conclusión) y 14 (reglas de calidad) del Prompt Maestro v2.0 cuando el LLM se queda sin tokens.
+1. **Fallback multi-proveedor de IA:** Gemini → OpenRouter → Groq. El brief
+   nunca se queda sin proveedor si al menos uno tiene key.
+2. **Modelo configurable:** por `AI_MODEL` en `.env` o `--model` en la CLI.
+3. **Más cobertura de tests:** `tests/test_brief_generator.py` cubre fallbacks
+   entre proveedores, selección de modelos y reparación de JSON truncado.
+4. **Tolerancia al truncamiento de salida:** `_repair_md_json_and_cierre()` en
+   `brief.py` cierra bloques ```json sin cerrar y asegura las secciones 13 y 14
+   del Prompt Maestro v2.0.
 
 ---
 
-## 2. Stack tecnológico (fuente de verdad para reglas)
+## 12. Prompt activo
 
-| Capa | Tecnología | Notas |
-|------|-----------|-------|
-| Lenguaje | **Python 3.12** | `venv` obligatorio |
-| Orquestador | `brief.py` | CLI entry point, 4 pasos: datos → prompt → IA → entrega |
-| Módulos | `modules/*.py` | 11 módulos: caché, fetchers, indicadores, bias, prompt, IA, entrega, evaluador, motor de decisión, logbook, feedback, sesiones |
-| IA | `google-genai` (Gemini) + OpenAI-compatible (OpenRouter, Groq) | `httpx`, `requests` |
-| Datos mercado | `yfinance`, `ccxt` (Binance / OKX fallback en la nube) | 11 fetchers en paralelo (`ThreadPoolExecutor(max_workers=8)`) |
-| Cálculo | `pandas`, `numpy` | EMA/RSI/MACD/ATR/BB/ADX, z-score, drawdown, volatilidad 30d |
-| Caché | `diskcache` (TTL por categoría, `.cache/` gitignored) | yfinance 1h, crypto 60s, macro 6h, etc. |
-| Tests | `pytest` (11 archivos, **sin red**) | CI corre antes del brief; no requiere API keys |
-| Delivery | HTML (parser propio, sin dependencias), Telegram, Markdown | `output/brief_*.html` es **generado, no editar a mano** |
-| Logbook | `output/calls.jsonl`, `perf.json`, `eval_results.jsonl`, sidecars JSON | Append-only; se commitea en la nube para acumular historial |
-| CI | **GitHub Actions** (`workflow_dispatch`, disparado por cron-job.org externo) | 3 corridas/día (Tokio, Londres, NY) 30 min antes de apertura, zona horaria de cada bolsa → DST automático |
-| Variables | `.env` (local, no commit) / Secrets de GitHub (nube) | `.env.example` es la plantilla |
-
----
-
-## 3. Estructura del proyecto (resumen)
+La app trabaja con un **solo** prompt:
 
 ```
-MarketBrief/
-├── brief.py                  # Orquestador principal (CLI)
-├── config.py                 # Variables, símbolos, paths, timezone (lee .env)
-├── evaluate_calls.py         # CLI del evaluador v3 (decisión + niveles + R)
-├── prompt_template.txt       # Template legacy v1 (A/B)
-├── prompt_template_v2.txt    # Template legacy v2 (deprecado)
-├── Prompt Maestro — Daily Market Intelligence & Trading Opportunities.md   # Default v2.0
-├── Prompt Maestro — Institutional Pre-Market Trading Intelligence Engine.md # Legacy v1.5 (rollback/A-B)
-├── requirements.txt          # Dependencias con versión
-├── install_scheduled_task.ps1   # Tarea programada Windows (opcional)
-├── remove_scheduled_task.ps1
-├── run_brief.bat             # Launcher HTML
-├── run_brief_telegram.bat    # Launcher Telegram
-├── modules/
-│   ├── cache.py              # diskcache TTL + decorador @cached
-│   ├── data_fetcher.py       # 11 fetchers + collect_all_data (paralelo x8)
-│   ├── indicators.py         # EMA, RSI, MACD, ATR, BB%, ADX, z/dd/vol
-│   ├── bias_engine.py        # Score -100..+100 con desglose por componente
-│   ├── options_flow.py       # Deribit BTC: PC ratio, max pain, pin day
-│   ├── news_sentiment.py     # CryptoPanic + Finnhub
-│   ├── cot_report.py         # CFTC Socrata (viernes)
-│   ├── prompt_builder.py     # Contexto sanitizado + esquema JSON
-│   ├── brief_generator.py    # Gemini + fallback OpenRouter/Groq
-│   ├── delivery.py           # MD→HTML, dashboard, Telegram (fuente de verdad UI)
-│   ├── evaluator.py          # Eval v3: horizonte fijo, fill, stop conservador, costos
-│   ├── decision_engine.py    # Motor determinista: rr/ev_r/aggregate/decision
-│   ├── performance_feedback.py # Feedback medido → prompt (calibración LLM)
-│   ├── session.py            # Tokio/Londres/NY + nombres por sesión
-│   └── logbook.py            # JSON normalizado + sidecar + calls.jsonl + features
-├── tests/                    # pytest (lógica sin red, 11 archivos)
-├── conftest.py               # sys.path raíz para pytest
-├── output/                   # Generado: briefs, JSON, calls.jsonl, perf.json (NO editar a mano)
-├── logs/                     # Logs por corrida (NO editar a mano)
-├── docs/                     # Notas puntuales
-├── .cache/                   # diskcache local (gitignored)
-├── .env                      # API keys locales (gitignored, NO subir)
-├── .env.example              # Plantilla de variables (SÍ subir)
-└── .github/workflows/market-brief.yml   # CI en GitHub Actions
+Prompt Maestro — Daily Market Intelligence & Trading Opportunities.md   (v2.0)
 ```
 
----
-
-## 4. Reglas de trabajo (para no romper nada)
-
-### 4.1 Antes de tocar cualquier archivo
-
-1. **Lee primero.** Lee `README.md`, el módulo que vas a modificar y el test correspondiente en `tests/`.
-2. **Verifica el estado limpio.** `git status` debe mostrar solo lo que tú vas a tocar. No dejes cambios sueltos de otras sesiones.
-3. **Ejecuta los tests de referencia.** `python -m pytest -q` debe pasar en verde antes de empezar.
-4. **Crea una rama desde `main`.** Nunca trabajes directamente sobre `main`.
-   ```powershell
-   git checkout -b feat/descripcion-corta
-   ```
-5. **Nunca edites `output/` ni `logs/` directamente.** Son artefactos generados. Si necesitas corregir datos de un brief, corrige el código que los genera y vuelve a correr.
-
-### 4.2 Durante el cambio
-
-| Regla | Por qué |
-|-------|---------|
-| **Un cambio = un commit atómico** | Facilita revertir si algo rompe el evaluador o el brief. |
-| **No mezcles refactor con feature** | Si refactorizas `indicators.py`, hazlo en un commit aparte de agregar un indicador nuevo. |
-| **Sin red en tests** | Los tests de `tests/` no hacen llamadas reales a APIs. Si agregas un fetcher, mockea la red. |
-| **Cambios en `modules/delivery.py`** → usa `frontend-review` | La UI del brief HTML se genera ahí. No edites `output/brief_*.html` a mano. |
-| **Cambios en prompt templates** | Bump `PROMPT_VERSION` en `.env`/`config.py` y documenta en el `Roadmap` de `README.md`. |
-| **Nueva dependencia** | Agrégala a `requirements.txt` con versión fijada (ej. `pandas>=2.0.0`). |
-| **Nueva variable de entorno** | Agrégala a `.env.example`, léela en `config.py` con `os.getenv` y default vacío. |
-| **No subas `.env`** | Está en `.gitignore`. Solo `.env.example` va al repo. |
-
-### 4.3 Antes de commitear / push (checklist obligatorio)
-
-- [ ] `python -m pytest -q` → **0 fallos**.
-- [ ] Si tocaste generación/entrega: `python .\venv\Scripts\python.exe brief.py --html --no-open` corre sin errores y genera `output/brief_*.html`.
-- [ ] Si tocaste `logbook.py`, `evaluator.py` o `decision_engine.py`: `python .\venv\Scripts\python.exe evaluate_calls.py` no rompe.
-- [ ] `git diff` no incluye: `.env`, `.cache/`, `__pycache__/`, `.pytest_cache/`, `output/*.html` generados, `logs/`.
-- [ ] Mensaje de commit convencional: `feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`.
-  - Ejemplos: `feat: agregar fetcher de funding OKX`, `fix: cerrar bloque JSON truncado en brief.py`, `docs: actualizar roadmap Fase 11`.
-
-### 4.4 Después del push
-
-1. El workflow de GitHub Actions corre: **tests → evaluador → brief → commit del logbook**.
-2. Revisa la pestaña **Actions** de GitHub. Si falla algo, el step `Notify on failure` avisa por Telegram (si configuraste los secrets).
-3. El commit del logbook lleva `[skip ci]` para no crear un bucle infinito de disparos.
-
----
-
-## 5. CI — GitHub Actions (flujo de trabajo)
-
-Archivo: `.github/workflows/market-brief.yml`
-
-### Disparo
-- `workflow_dispatch` únicamente (no hay `schedule:` de GitHub porque es poco puntual).
-- El timing lo controla un **scheduler externo (cron-job.org)**: 3 jobs, uno por sesión (Tokio 8:30 JST, Londres 7:30 UK, NY 9:00 ET), cada uno en la zona horaria de su bolsa → el DST se ajusta solo.
-- Cada job hace `POST` a la API de GitHub para disparar el workflow en `main`.
-- También puedes dispararlo a mano desde la pestaña **Actions** de GitHub.
-
-### Job `brief` (ubuntu-latest, Python 3.12, timeout 30 min)
-
-| Paso | Qué hace | Si falla |
-|------|----------|----------|
-| `actions/checkout@v4` | Clona el repo | — |
-| `actions/setup-python@v5` | Python 3.12 + caché de pip | — |
-| `Install dependencies` | `pip install -r requirements.txt` (reintenta 1x tras 10s) | Fallo del job |
-| `Run tests` | `python -m pytest -q` (sin red) | Fallo del job |
-| `Evaluate pending calls` | `python evaluate_calls.py --write` (actualiza `perf.json`, `eval_results.jsonl`, write-back a `calls.jsonl`) | `continue-on-error: true` (no bloquea la entrega) |
-| `Generate & deliver brief` | `python brief.py --telegram --no-open` (con secrets de IA y Telegram) | Fallo del job |
-| `Commit logbook` | `git add output/` → commit `[skip ci]` → pull rebase → push | `if: always()` (se ejecuta aunque el brief falle) |
-| `Notify on failure` | Mensaje de Telegram con enlace al run | Solo si `failure()` |
-
-### Secrets requeridos en GitHub (Settings → Secrets and variables → Actions)
-
-| Secret | Requerido | Para qué |
-|--------|-----------|----------|
-| `GEMINI_API_KEY` | Sí | Proveedor de IA primario |
-| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | Sí | Entrega y avisos de fallo |
-| `CMC_API_KEY`, `FRED_API_KEY` | Recomendados | Datos crypto y curva yield FRED |
-| `FMP_API_KEY`, `CRYPTOPANIC_API_KEY`, `FINNHUB_API_KEY` | Opcionales | Calendario macro y news |
-
-> `config.py` lee las variables del entorno, así que en la nube **no hace falta `.env`**.
-
-### Continuidad del logbook
-El runner de GitHub Actions es efímero. Cada corrida hace `commit` de `output/` (`calls.jsonl` + sidecars JSON + `perf.json`) de vuelta al repo, para que `evaluate_calls.py` acumule el historial entre ejecuciones.
-
----
-
-## 6. Comandos útiles (PowerShell, con venv activado)
-
-```powershell
-# Activar entorno
-.\venv\Scripts\Activate.ps1
-
-# Instalar dependencias
-pip install -r requirements.txt
-
-# Correr brief local (HTML, sin abrir navegador)
-.\venv\Scripts\python.exe brief.py --html --no-open
-
-# Enviar por Telegram
-.\venv\Scripts\python.exe brief.py --telegram
-
-# Forzar proveedor de IA (prueba manual)
-.\venv\Scripts\python.exe brief.py --model openrouter
-.\venv\Scripts\python.exe brief.py --model groq
-
-# Sin web search (Gemini)
-.\venv\Scripts\python.exe brief.py --no-search
-
-# Tests
-.\venv\Scripts\python.exe -m pytest -q
-
-# Evaluador (write-back al logbook)
-.\venv\Scripts\python.exe evaluate_calls.py --write
-.\venv\Scripts\python.exe evaluate_calls.py --last 7 --horizon 48
-
-# Limpiar caché local si hay datos raros
-Remove-Item -Recurse -Force .\.cache
-
-# Estado de git antes de commitear
-git status
-git diff --stat
-```
-
----
-
-## 7. Checklist de cambio seguro (copiar y pegar en tu commit)
-
-```
-Cambio seguro - Market Brief
-- [ ] Rama creada desde main
-- [ ] pytest -q en verde (0 fallos)
-- [ ] brief.py --html --no-open genera sin errores (si tocó generación/entrega)
-- [ ] evaluate_calls.py no rompe (si tocó logbook/evaluator/decision_engine)
-- [ ] git diff no incluye .env, .cache/, output/*.html, logs/
-- [ ] Commit convencional: feat:/fix:/docs:/refactor:/test:/chore:
-- [ ] PROMPT_VERSION bumped si se modificó el template (y documentado en README)
-- [ ] Nueva dependencia añadida a requirements.txt con versión
-- [ ] Nueva variable de entorno añadida a .env.example y config.py
-```
-
----
-
-## 8. Qué NO hacer (reglas de oro)
-
-1. **No edites `output/brief_*.html` directamente.** Se regenera en cada corrida. Los cambios visuales van en `modules/delivery.py`.
-2. **No subas `.env`.** Contiene API keys. Solo `.env.example` va al repo.
-3. **No agregues `schedule:` al workflow.** El timing es externo (cron-job.org) y por zona horaria de cada bolsa.
-4. **No hagas commit directamente sobre `main`.** Usa ramas y revisa el diff antes de mergear.
-5. **No ignores un test rojo.** Si `pytest` falla, detente y arregla antes de seguir.
-
----
-
-### ¿Necesitas ayuda visual en el brief HTML?
-
-El proyecto tiene tres skills locales en `.opencode/skills/`:
-- `frontend-design` — crear/modificar HTML, CSS, layout, tarjetas, tablas, gráficos.
-- `design-system` — unificar colores, tipografías, espaciados, badges.
-- `frontend-review` — auditar UI/UX/accesibilidad antes de publicar.
-
-Invócalos antes de tocar `modules/delivery.py`.
+No hay rotación A/B, no hay templates legacy (`prompt_template.txt`,
+`prompt_template_v2.txt` y el v1.5 fueron eliminados). Cada corrida usa
+siempre el mismo prompt v2.0. Para cambiarlo, editar ese archivo, subir
+`PROMPT_VERSION` y documentar en el `Roadmap` del `README.md`.
