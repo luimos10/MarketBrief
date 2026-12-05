@@ -45,10 +45,11 @@ GEMINI_FALLBACK_MODELS = [
     m.strip()
     for m in os.getenv(
         "GEMINI_FALLBACK_MODELS",
-        "gemini-3.5-flash,gemini-2.5-flash-lite,gemini-3.1-flash-lite,gemini-3.5-flash-lite,gemini-3.8-flash",
+        "gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash,gemini-3.5-flash-lite,gemini-3.1-flash-lite",
     ).split(",")
     if m.strip()
 ]
+# Fallbacks ordenados por prioridad: 3.8 → 3.6 → 3.5 → lite (sin modelos 2.5)
 # MAX_TOKENS: techo de output del LLM. El Prompt Maestro v2.0 (14 secciones
 # + 5 noticias + análisis multitemporal + anexo JSON) consume más salida
 # que v1.5; 49152 deja margen para evitar truncamiento (MAX_TOKENS).
