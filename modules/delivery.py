@@ -70,49 +70,52 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
     <style>
         :root {{
-            /* Institutional steel scale (dark) */
-            --bg:           #0a0e13;
-            --surface:      #10161d;
-            --surface-2:    #161f29;
-            --surface-3:    #1d2833;
-            --border:       #2a3644;
-            --border-soft:  #1c2630;
-            --border-focus: #5b9bff;
+            /* Institutional steel scale (dark, refined) */
+            --bg:           #080b10;
+            --surface:      #0f151e;
+            --surface-2:    #141c28;
+            --surface-3:    #1a2432;
+            --border:       #263240;
+            --border-soft:  #1b2633;
+            --border-focus: #4a86e8;
 
             /* Text scale (AA sobre --bg) */
-            --text:         #e8eef5;
-            --text-muted:   #a3b0c0;
-            --text-dim:     #7a8aa0;
+            --text:         #e4eaf0;
+            --text-muted:   #8f9db0;
+            --text-dim:     #5f7082;
 
             /* Functional accent and market states */
-            --accent:       #5b9bff;
-            --accent-rgb:   91, 155, 255;
-            --bull:         #34c777;
-            --bear:         #e5484d;
-            --neutral:      #8b9bb4;
-            --warning:      #f59e0b;
-            --warning-strong: #fde68a;
-            --grid:         rgba(42, 54, 68, 0.55);
+            --accent:       #4a86e8;
+            --accent-rgb:   74, 134, 232;
+            --bull:         #2ea043;
+            --bear:         #d73a49;
+            --neutral:      #8b949e;
+            --warning:      #d29922;
+            --warning-strong: #f5d38a;
+            --grid:         rgba(38, 50, 64, 0.55);
 
-            /* Spacing scale */
-            --space-xs:     0.25rem;
-            --space-sm:     0.5rem;
-            --space-md:     1rem;
-            --space-lg:     1.5rem;
-            --space-xl:     2rem;
-            --space-2xl:    3rem;
+            /* Elevated surface for cards / dropdowns */
+            --surface-elevated: #162030;
+
+            /* Spacing scale (tighter for information density) */
+            --space-xs:     0.2rem;
+            --space-sm:     0.4rem;
+            --space-md:     0.85rem;
+            --space-lg:     1.25rem;
+            --space-xl:     1.75rem;
+            --space-2xl:    2.5rem;
 
             --header-height:  auto;
 
-            /* Radius scale */
-            --radius-sm:    4px;
-            --radius-md:    8px;
-            --radius-lg:    12px;
+            /* Radius scale (tighter) */
+            --radius-sm:    3px;
+            --radius-md:    6px;
+            --radius-lg:    9px;
 
-            /* Shadow scale */
-            --shadow-sm:    0 1px 2px rgba(0,0,0,0.3);
-            --shadow-md:    0 4px 12px rgba(0,0,0,0.35);
-            --shadow-lg:    0 8px 24px rgba(0,0,0,0.4);
+            /* Shadow scale (subtler) */
+            --shadow-sm:    0 1px 3px rgba(0,0,0,0.35);
+            --shadow-md:    0 4px 10px rgba(0,0,0,0.3);
+            --shadow-lg:    0 8px 20px rgba(0,0,0,0.35);
 
             --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
             --font-mono: ui-monospace, "Cascadia Code", "SFMono-Regular", Consolas, monospace;
@@ -153,13 +156,13 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         .section-card {{
             background: var(--surface);
             border: 1px solid var(--border);
-            border-left: 2px solid var(--border);
+            border-left: 3px solid var(--border-soft);
             border-radius: var(--radius-lg);
-            padding: var(--space-xl);
-            margin-bottom: 3.5rem;
+            padding: var(--space-lg);
+            margin-bottom: 2.5rem;
             box-shadow: var(--shadow-sm);
             transition: border-color 0.15s, box-shadow 0.15s;
-            scroll-margin-top: calc(var(--space-xl) + 60px);
+            scroll-margin-top: calc(var(--space-lg) + 60px);
         }}
         .section-card:last-child {{ margin-bottom: 0; }}
         .section-card:hover {{
@@ -173,29 +176,29 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             align-items: center;
             justify-content: space-between;
             gap: var(--space-md);
-            margin-bottom: var(--space-lg);
-            padding-bottom: var(--space-md);
-            border-bottom: 2px solid var(--border-soft);
+            margin-bottom: var(--space-md);
+            padding-bottom: var(--space-sm);
+            border-bottom: 1px solid var(--border-soft);
             flex-wrap: wrap;
         }}
 
         .section-title {{
-            font-size: clamp(1.2rem, 1.8vw, 1.45rem);
+            font-size: clamp(1.1rem, 1.6vw, 1.3rem);
             font-weight: 700;
             color: var(--text);
-            letter-spacing: -0.015em;
+            letter-spacing: -0.01em;
             margin: 0;
         }}
 
         .section-badge {{
-            font-size: 0.65rem;
+            font-size: 0.62rem;
             font-weight: 700;
-            letter-spacing: 1.5px;
+            letter-spacing: 1.3px;
             text-transform: uppercase;
             color: var(--accent);
-            background: rgba(var(--accent-rgb), 0.12);
-            border: 1px solid rgba(var(--accent-rgb), 0.3);
-            padding: 0.2rem 0.6rem;
+            background: rgba(var(--accent-rgb), 0.1);
+            border: 1px solid rgba(var(--accent-rgb), 0.25);
+            padding: 0.15rem 0.5rem;
             border-radius: var(--radius-sm);
             white-space: nowrap;
         }}
@@ -210,7 +213,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         .site-header {{
             background: var(--surface);
             border-bottom: 1px solid var(--border);
-            padding: var(--space-lg) var(--space-xl);
+            padding: var(--space-md) var(--space-xl);
             text-align: center;
             position: sticky;
             top: 0;
@@ -222,25 +225,25 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             background: var(--surface-2);
             border: 1px solid var(--border);
             color: var(--text-muted);
-            font-size: 0.6rem;
-            font-weight: 600;
-            letter-spacing: 2px;
+            font-size: 0.62rem;
+            font-weight: 700;
+            letter-spacing: 1.8px;
             text-transform: uppercase;
-            padding: 0.15rem 0.6rem;
+            padding: 0.12rem 0.55rem;
             border-radius: var(--radius-sm);
             margin-bottom: var(--space-xs);
         }}
         .header-title {{
-            font-size: clamp(1.1rem, 1.8vw, 1.3rem);
+            font-size: clamp(1rem, 1.6vw, 1.2rem);
             font-weight: 700;
             color: var(--text);
-            letter-spacing: -0.02em;
+            letter-spacing: -0.015em;
             margin-bottom: var(--space-xs);
         }}
         .header-date {{
-            color: var(--text-muted);
-            font-size: clamp(0.72rem, 0.85vw, 0.8rem);
-            line-height: 1.5;
+            color: var(--text-dim);
+            font-size: clamp(0.7rem, 0.8vw, 0.78rem);
+            line-height: 1.45;
         }}
         .header-day {{ display: inline; }}
         .header-session {{
@@ -277,86 +280,86 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         .fallback-banner strong {{ color: var(--warning-strong); }}
 
         /* ─── DASHBOARD ─── */
-        .dashboard-section {{ margin-bottom: 3.5rem; }}
+        .dashboard-section {{ margin-bottom: 2.5rem; }}
         .dashboard-title {{
-            font-size: 0.65rem;
-            font-weight: 600;
-            letter-spacing: 1.5px;
+            font-size: 0.62rem;
+            font-weight: 700;
+            letter-spacing: 1.4px;
             text-transform: uppercase;
-            color: var(--text-muted);
-            margin-bottom: var(--space-md);
-            padding-bottom: var(--space-sm);
-            border-bottom: 1px solid var(--border);
+            color: var(--text-dim);
+            margin-bottom: var(--space-sm);
+            padding-bottom: var(--space-xs);
+            border-bottom: 1px solid var(--border-soft);
         }}
         .asset-grid {{
             display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
-            gap: var(--space-sm);
-            margin-bottom: var(--space-md);
+            grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+            gap: var(--space-xs);
+            margin-bottom: var(--space-sm);
         }}
 
         /* ─── PERF (RENDIMIENTO HISTÓRICO) ─── */
         .perf-summary {{
-            font-size: 0.82rem;
+            font-size: 0.78rem;
             color: var(--text-dim);
-            margin: 4px 0 10px 0;
+            margin: 3px 0 8px 0;
         }}
         .perf-summary.sub {{
-            margin-top: -6px;
-            font-size: 0.76rem;
+            margin-top: -5px;
+            font-size: 0.72rem;
         }}
         .perf-summary strong {{ color: var(--accent); }}
         .perf-table-scroll {{
             overflow-x: auto;
-            margin-bottom: var(--space-md);
+            margin-bottom: var(--space-sm);
         }}
         .perf-table {{
             width: 100%;
             border-collapse: collapse;
-            font-size: 0.78rem;
+            font-size: 0.74rem;
             font-variant-numeric: tabular-nums;
         }}
         .perf-table th, .perf-table td {{
-            padding: 6px 10px;
+            padding: 5px 9px;
             border-bottom: 1px solid var(--border);
             text-align: left;
         }}
         .perf-table th {{
-            color: var(--text-muted);
+            color: var(--text-dim);
             text-transform: uppercase;
-            letter-spacing: 1px;
-            font-size: 0.65rem;
+            letter-spacing: 0.9px;
+            font-size: 0.62rem;
         }}
         .perf-kpis {{
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-            gap: var(--space-sm);
-            margin: var(--space-md) 0;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: var(--space-xs);
+            margin: var(--space-sm) 0;
         }}
         .perf-kpi {{
             background: var(--surface-2);
             border: 1px solid var(--border);
             border-radius: var(--radius-md);
-            padding: var(--space-sm) var(--space-md);
+            padding: var(--space-xs) var(--space-sm);
             display: flex;
             flex-direction: column;
             gap: 2px;
         }}
         .perf-kpi .kpi-label {{
-            font-size: 0.6rem;
-            font-weight: 600;
-            letter-spacing: 1px;
+            font-size: 0.58rem;
+            font-weight: 700;
+            letter-spacing: 0.9px;
             text-transform: uppercase;
             color: var(--text-dim);
         }}
         .perf-kpi .kpi-value {{
-            font-size: 1.05rem;
+            font-size: 0.95rem;
             font-weight: 700;
             color: var(--text);
             font-variant-numeric: tabular-nums;
         }}
         .perf-kpi .kpi-sub {{
-            font-size: 0.66rem;
+            font-size: 0.62rem;
             color: var(--text-muted);
             font-variant-numeric: tabular-nums;
         }}
@@ -404,7 +407,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             background: var(--surface);
             border: 1px solid var(--border);
             border-radius: var(--radius-md);
-            padding: var(--space-md);
+            padding: var(--space-sm) var(--space-md);
             transition: border-color 0.15s, box-shadow 0.15s;
             cursor: default;
             display: flex;
@@ -422,57 +425,57 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             gap: var(--space-sm);
         }}
         .asset-name {{
-            font-size: 0.95rem;
+            font-size: 0.9rem;
             font-weight: 700;
-            letter-spacing: 0.5px;
+            letter-spacing: 0.3px;
             color: var(--text);
         }}
         .asset-sesgo {{
-            font-size: 0.62rem;
-            font-weight: 600;
+            font-size: 0.6rem;
+            font-weight: 700;
             text-transform: uppercase;
-            letter-spacing: 0.8px;
+            letter-spacing: 0.7px;
             white-space: nowrap;
         }}
         .asset-setup {{
-            font-size: 0.6rem;
-            font-weight: 600;
-            letter-spacing: 0.5px;
+            font-size: 0.58rem;
+            font-weight: 700;
+            letter-spacing: 0.4px;
             text-transform: uppercase;
-            padding: 0.15rem 0.5rem;
+            padding: 0.12rem 0.45rem;
             border-radius: var(--radius-sm);
             display: inline-flex;
             align-items: center;
-            gap: 0.3rem;
+            gap: 0.25rem;
         }}
-        .setup-long {{ background: rgba(52, 211, 153, 0.15); color: var(--bull); }}
-        .setup-short {{ background: rgba(251, 113, 133, 0.15); color: var(--bear); }}
-        .setup-wait {{ background: rgba(251, 191, 36, 0.15); color: var(--neutral); }}
+        .setup-long {{ background: rgba(46, 160, 67, 0.14); color: var(--bull); }}
+        .setup-short {{ background: rgba(215, 58, 73, 0.14); color: var(--bear); }}
+        .setup-wait {{ background: rgba(139, 148, 158, 0.14); color: var(--neutral); }}
         .asset-bias {{
             display: flex;
             align-items: baseline;
-            gap: 0.35rem;
+            gap: 0.3rem;
             white-space: nowrap;
         }}
         .asset-bias-score {{
             font-family: var(--font-mono);
-            font-size: 0.74rem;
+            font-size: 0.72rem;
             font-weight: 700;
             font-variant-numeric: tabular-nums;
         }}
         .asset-badges {{
             display: flex;
             flex-wrap: wrap;
-            gap: 0.3rem;
+            gap: 0.25rem;
         }}
         .asset-chip {{
-            font-size: 0.6rem;
+            font-size: 0.58rem;
             font-weight: 600;
-            letter-spacing: 0.4px;
+            letter-spacing: 0.3px;
             color: var(--text-muted);
             background: var(--surface-2);
             border: 1px solid var(--border);
-            padding: 0.12rem 0.45rem;
+            padding: 0.1rem 0.4rem;
             border-radius: var(--radius-sm);
             font-variant-numeric: tabular-nums;
             white-space: nowrap;
@@ -480,20 +483,20 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         .asset-meter {{
             display: flex;
             align-items: center;
-            gap: 0.45rem;
-            font-size: 0.62rem;
+            gap: 0.4rem;
+            font-size: 0.6rem;
             color: var(--text-dim);
         }}
         .asset-meter .meter-track {{
             flex: 1;
-            height: 4px;
+            height: 3px;
             background: var(--surface-3);
-            border-radius: 2px;
+            border-radius: 1.5px;
             overflow: hidden;
         }}
         .asset-meter .meter-fill {{
             height: 100%;
-            border-radius: 2px;
+            border-radius: 1.5px;
         }}
         .asset-meter .meter-val {{
             font-family: var(--font-mono);
@@ -501,7 +504,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             font-variant-numeric: tabular-nums;
         }}
         .asset-empty {{
-            font-size: 0.7rem;
+            font-size: 0.68rem;
             color: var(--text-dim);
             padding: var(--space-xs) 0;
             border-top: 1px solid var(--border-soft);
@@ -579,7 +582,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         .section-content h2,
         .section-content h3,
         .section-content h4 {{
-            margin: var(--space-xl) 0 var(--space-md);
+            margin: var(--space-lg) 0 var(--space-md);
             color: var(--text);
             text-align: left;
         }}
@@ -659,7 +662,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         .table-wrapper {{
             width: 100%;
             overflow-x: auto;
-            margin: var(--space-lg) 0;
+            margin: var(--space-md) 0;
             border: 1px solid var(--border);
             border-radius: var(--radius-md);
             background: var(--surface);
@@ -669,7 +672,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             width: 100%;
             border-collapse: collapse;
             margin: 0;
-            font-size: clamp(0.72rem, 0.88vw, 0.8rem);
+            font-size: clamp(0.7rem, 0.86vw, 0.78rem);
             background: var(--surface);
         }}
         .section-content thead {{
@@ -678,23 +681,23 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             z-index: 2;
         }}
         .section-content thead tr {{
-            background: linear-gradient(135deg, var(--surface-2), var(--surface-3));
-            border-bottom: 2px solid var(--accent);
+            background: var(--surface-2);
+            border-bottom: 1px solid var(--border);
         }}
         .section-content th {{
-            padding: var(--space-md) var(--space-md);
-            color: var(--text);
+            padding: 7px 10px;
+            color: var(--text-dim);
             font-weight: 700;
             text-transform: uppercase;
-            font-size: 0.65rem;
-            letter-spacing: 1px;
-            border-bottom: 2px solid var(--accent);
+            font-size: 0.62rem;
+            letter-spacing: 0.9px;
+            border-bottom: 1px solid var(--border);
             text-align: center;
             background: var(--surface-2);
             white-space: nowrap;
         }}
         .section-content td {{
-            padding: var(--space-md) var(--space-md);
+            padding: 7px 10px;
             border-bottom: 1px solid var(--border-soft);
             text-align: center;
             color: var(--text);
@@ -726,23 +729,24 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             background: var(--surface);
             border: 1px solid var(--border);
             border-radius: var(--radius-md);
-            padding: var(--space-md) var(--space-lg);
+            padding: var(--space-sm) var(--space-md);
+            margin-bottom: var(--space-md);
         }}
         .chart-label {{
-            font-size: 0.62rem;
-            font-weight: 600;
-            letter-spacing: 1.5px;
+            font-size: 0.6rem;
+            font-weight: 700;
+            letter-spacing: 1.2px;
             text-transform: uppercase;
-            color: var(--text-muted);
-            margin-bottom: var(--space-md);
+            color: var(--text-dim);
+            margin-bottom: var(--space-sm);
         }}
 
         /* ─── FOOTER ─── */
         .site-footer {{
             text-align: center;
-            padding: var(--space-lg) var(--space-lg);
+            padding: var(--space-md) var(--space-xl);
             color: var(--text-dim);
-            font-size: clamp(0.7rem, 0.85vw, 0.78rem);
+            font-size: clamp(0.68rem, 0.82vw, 0.76rem);
             border-top: 1px solid var(--border);
             margin-top: var(--space-2xl);
         }}
@@ -771,18 +775,18 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 
         /* ─── RESPONSIVE ─── */
         @media (max-width: 768px) {{
-            .main-container {{ padding: var(--space-lg) var(--space-md); }}
+            .main-container {{ padding: var(--space-md) var(--space-md); }}
             .asset-grid {{ grid-template-columns: repeat(2, 1fr); }}
-            .section-card {{ padding: var(--space-md); }}
-            .site-header {{ padding: var(--space-md) var(--space-md); }}
-            .header-title {{ font-size: clamp(1rem, 4vw, 1.15rem); }}
+            .section-card {{ padding: var(--space-sm); }}
+            .site-header {{ padding: var(--space-sm) var(--space-md); }}
+            .header-title {{ font-size: clamp(0.95rem, 4vw, 1.1rem); }}
         }}
 
         @media (max-width: 480px) {{
             .asset-grid {{ grid-template-columns: 1fr; }}
             .section-header {{ flex-direction: column; align-items: flex-start; }}
-            .header-date {{ font-size: 0.7rem; }}
-            .header-clocks {{ font-size: 0.6rem; }}
+            .header-date {{ font-size: 0.68rem; }}
+            .header-clocks {{ font-size: 0.58rem; }}
         }}
 
         @media print {{
