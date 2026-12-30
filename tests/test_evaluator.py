@@ -53,11 +53,49 @@ def test_sin_fill():
 def test_short_tp1():
     call = {"decision": "SHORT", "entry": 100.0, "stop": 105.0,
             "tp1": 90.0, "tp2": 85.0, "bias": -40}
-    bars = [_bar(99, 100.5, 89.5)]
+    # La vela de fill no evalúa TP1; el TP debe tocarse en una vela posterior.
+    bars = [_bar(99, 100.5, 98.5), _bar(90, 91, 89.5)]
     r = evaluate_asset_call("GOLD", call, 100.0, bars, complete=True)
     assert r["direction"] == "SHORT"
     assert r["outcome"] == "tp1"
     assert r["r_realized"] == 1.988
+
+
+def test_vela_de_fill_no_cuenta_tp1():
+    # Una sola vela que llena y toca TP1: no se puede saber si el TP fue antes
+    # de la entrada, así que no se cuenta; cierra a horizonte.
+    call = _long_call()
+    bars = [_bar(101, 115, 99)]
+    r = evaluate_asset_call("SP500", call, 100.0, bars, complete=True)
+    assert r["outcome"] == "none"
+    assert r["exit_reason"] == "horizon_close"
+    assert r["level_hit"] is None
+    # raw_r = (101-100)/5 = 0.20; cost_r = 0.01 -> 0.19
+    assert r["r_realized"] == 0.19
+
+
+def test_tp1_cuenta_en_vela_posterior_al_fill():
+    call = _long_call()
+    bars = [_bar(100, 101, 99.5), _bar(110, 110.5, 109)]
+    r = evaluate_asset_call("SP500", call, 100.0, bars, complete=True)
+    assert r["outcome"] == "tp1"
+    assert r["level_hit"] is True
+    assert r["r_realized"] == 1.99
+
+
+def test_tp2_es_informativo_y_no_cierra_la_operacion():
+    call = {"decision": "LONG", "entry": 100.0, "stop": 95.0,
+            "tp1": None, "tp2": 120.0, "bias": 40}
+    bars = [
+        _bar(100, 101, 99),
+        _bar(124, 125, 120),  # toca TP2 pero no debe cerrar
+        _bar(96, 100, 94),    # después toca stop
+    ]
+    r = evaluate_asset_call("SP500", call, 100.0, bars, complete=True)
+    assert r["outcome"] == "stop"
+    assert r["outcome"] != "tp2"
+    assert r["r_realized"] == -1.01
+    assert r["rr_calc_tp2"] == 4.0
 
 
 def test_wait_no_puntua_decision_pero_si_sesgo():
@@ -223,8 +261,10 @@ def test_perf_payload_buckets_y_ejecucion():
 
     ex = p["by_asset"]["SP500"]["execution"]
     assert ex["tp1"] == 1
+    assert "tp2" not in ex
     assert ex["r_mean"] == 1.0
     assert p["execution"]["stop"] == 1
+    assert "tp2" not in p["execution"]
     assert p["execution"]["r_mean"] == 0.0
 
     cal = p["overall"]["calibration"]

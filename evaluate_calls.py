@@ -137,7 +137,7 @@ def _print_compare(report: dict, output_dir: str) -> None:
         print(f"    Dirección todos:  {_fmt_direction(stats.get('direction_all', {}))}")
         if ex.get("r_mean") is not None:
             print(f"    R medio: {ex['r_mean']:+.3f} (n={ex['n_r']})")
-        print(f"    Ejecución: tp1={ex['tp1']} tp2={ex['tp2']} "
+        print(f"    Ejecución: tp1={ex['tp1']} "
               f"stop={ex['stop']} no_fill={ex['no_fill']} "
               f"pending={ex['pending']} none={ex['none']}")
     print(f"  · comparison.json y perf_v*.json → {output_dir}")
@@ -342,7 +342,7 @@ def main():
               f"{cal['actual']}% real · Brier={cal['brier']} (n={cal['n']})")
     print(f"  Sesgo (informativo): {fmt(agg['bias'])}")
     ex = agg["execution"]
-    print(f"  Ejecución: tp1={ex['tp1']} tp2={ex['tp2']} stop={ex['stop']} "
+    print(f"  Ejecución: tp1={ex['tp1']} stop={ex['stop']} "
           f"no_fill={ex['no_fill']} pending={ex['pending']} none={ex['none']}")
     if ex.get("r_mean") is not None:
         print(f"  R medio: {ex['r_mean']:+.3f} (n={ex['n_r']}, suma={ex['r_sum']:+.2f})")

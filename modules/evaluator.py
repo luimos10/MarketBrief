@@ -40,7 +40,9 @@ logger = logging.getLogger("MarketBrief")
 # v6 (2026-12-30): ventana exacta sin look-ahead (velas cerradas <= window_end),
 # cobertura mínima, historia de perpetuos Binance→Bybit→OKX→yfinance spot
 # marcada con history_source/instrument_type y basis_warning.
-EVAL_VERSION = 6
+# v7 (2026-12-30): orden intravela conservador (stop primero; en la vela de
+# fill no se evalúa TP; TP2 informativo y fuera de la contabilidad).
+EVAL_VERSION = 7
 
 # Estadística agregada (Wilson 95 %, muestra mínima y líneas base). No cambia
 # las fórmulas por fila, por eso no sube EVAL_VERSION.
@@ -758,6 +760,7 @@ def evaluate_asset_call(asset: str, call: dict, snapshot_price: float | None,
     outcome = None
     for bar in bars_window:
         hi, lo = bar["high"], bar["low"]
+        just_filled = False
 
         if not filled:
             # Fill si el precio operó la zona de entrada (o el nivel único).
@@ -767,29 +770,29 @@ def evaluate_asset_call(asset: str, call: dict, snapshot_price: float | None,
                 in_zone = (lo <= entry <= hi)
             if in_zone:
                 filled = True
+                just_filled = True
             else:
                 continue
 
-        # Conservador: si stop y target tocan la misma vela, gana el stop.
+        # v7 (conservador, sin orden intravela):
+        # 1) El stop se comprueba primero y gana cualquier empate en la vela.
+        # 2) En la vela de fill no se evalúa TP1: su toque pudo ser anterior a
+        #    la entrada (orden high/low desconocido). El objetivo solo cuenta en
+        #    velas posteriores al fill.
+        # 3) TP2 es informativo (rr_calc_tp2); la posición cierra 100 % en TP1.
         if direction == "LONG":
             if lo <= stop:
                 outcome = "stop"
                 break
-            if tp1 is not None and hi >= tp1:
+            if not just_filled and tp1 is not None and hi >= tp1:
                 outcome = "tp1"
-                break
-            if tp2 is not None and hi >= tp2:
-                outcome = "tp2"
                 break
         else:
             if hi >= stop:
                 outcome = "stop"
                 break
-            if tp1 is not None and lo <= tp1:
+            if not just_filled and tp1 is not None and lo <= tp1:
                 outcome = "tp1"
-                break
-            if tp2 is not None and lo <= tp2:
-                outcome = "tp2"
                 break
 
     if not filled:
@@ -828,9 +831,8 @@ def evaluate_asset_call(asset: str, call: dict, snapshot_price: float | None,
         result["r_realized"] = round(-1.0 - cost_r, 3)
     else:
         result["level_hit"] = True
-        base_rr = rr_tp2 if outcome == "tp2" else rr_tp1
         result["r_realized"] = (
-            round(base_rr - cost_r, 3) if base_rr is not None else None
+            round(rr_tp1 - cost_r, 3) if rr_tp1 is not None else None
         )
 
     return result
@@ -1240,10 +1242,10 @@ def _aggregate_perf_rows(results: list[dict], by_version: bool = True) -> dict:
     by_risk_atr = defaultdict(_empty_stats)
     by_bias = defaultdict(_empty_stats)
     asset_exec = defaultdict(
-        lambda: {"tp1": 0, "tp2": 0, "stop": 0,
+        lambda: {"tp1": 0, "stop": 0,
                  "no_fill": 0, "pending": 0, "none": 0})
     asset_r = defaultdict(list)
-    execution = {"tp1": 0, "tp2": 0, "stop": 0,
+    execution = {"tp1": 0, "stop": 0,
                  "no_fill": 0, "pending": 0, "none": 0}
     r_values = []
     probs = []
