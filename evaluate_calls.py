@@ -82,12 +82,27 @@ def compare_eval_versions(results_path: str, output_dir: str) -> dict:
             "rows": len(v_rows),
             "overall": agg["overall"],
             "bias": agg["bias"],
+            "direction_all": agg["direction_all"],
+            "direction_filled": agg["direction_filled"],
             "execution": agg["execution"],
         }
     with open(os.path.join(output_dir, "comparison.json"), "w",
               encoding="utf-8") as f:
         json.dump(report, f, indent=2, ensure_ascii=False)
     return report
+
+
+def _fmt_direction(stats: dict) -> str:
+    n = stats.get("n", 0)
+    if not n:
+        return "n/a (sin evaluables)"
+    return (
+        f"win={stats['win']:3d} loss={stats['loss']:3d} "
+        f"flat={stats['flat']:3d} n={n:3d} | "
+        f"win={stats['win_rate']}% loss={stats['loss_rate']}% "
+        f"flat={stats['flat_rate']}% "
+        f"(win non-flat={stats['win_rate_non_flat']}%)"
+    )
 
 
 def _print_compare(report: dict, output_dir: str) -> None:
@@ -99,6 +114,8 @@ def _print_compare(report: dict, output_dir: str) -> None:
         print(f"  eval_version={version}  filas={stats['rows']}  "
               f"hit={ov['hit']} miss={ov['miss']} skip={ov['skip']}  "
               f"hit_rate={ov.get('hit_rate')}")
+        print(f"    Dirección filled: {_fmt_direction(stats.get('direction_filled', {}))}")
+        print(f"    Dirección todos:  {_fmt_direction(stats.get('direction_all', {}))}")
         if ex.get("r_mean") is not None:
             print(f"    R medio: {ex['r_mean']:+.3f} (n={ex['n_r']})")
         print(f"    Ejecución: tp1={ex['tp1']} tp2={ex['tp2']} "
@@ -285,7 +302,10 @@ def main():
     print(f"  eval_version activa: {payload.get('eval_version')} "
           f"({payload.get('row_count')} filas; "
           f"disponibles: {payload.get('available_eval_versions')})")
-    print(f"  Total: {fmt(agg['overall'])}")
+    print(f"  Dirección filled (sin no_fill): "
+          f"{_fmt_direction(agg.get('direction_filled', {}))}")
+    print(f"  Dirección todos (incl. no_fill): "
+          f"{_fmt_direction(agg.get('direction_all', {}))}")
     if agg["overall"].get("calibration"):
         cal = agg["overall"]["calibration"]
         print(f"  Calibración: {cal['probability']:.1f}% declarada vs "
@@ -298,10 +318,10 @@ def main():
         print(f"  R medio: {ex['r_mean']:+.3f} (n={ex['n_r']}, suma={ex['r_sum']:+.2f})")
 
     print("\n" + "-" * 64)
-    print("POR ACTIVO")
+    print("POR ACTIVO (dirección filled)")
     print("-" * 64)
     for asset, stats in sorted(agg["by_asset"].items()):
-        print(f"  {asset:8s}  {fmt(stats)}")
+        print(f"  {asset:8s}  {_fmt_direction(stats.get('direction_filled', {}))}")
 
     if args.by_version and agg["by_version"]:
         print("\n" + "-" * 64)
@@ -323,7 +343,9 @@ def main():
         print("POR EVAL VERSION (desglose separado, sin mezclar)")
         print("-" * 64)
         for ev, stats in sorted(by_eval.items()):
-            print(f"  v{ev}: filas={stats['rows']:4d}  {fmt(stats['overall'])}")
+            print(f"  v{ev}: filas={stats['rows']:4d}")
+            print(f"    filled: {_fmt_direction(stats.get('direction_filled', {}))}")
+            print(f"    todos:  {_fmt_direction(stats.get('direction_all', {}))}")
 
     with open(PERF_JSON, "w", encoding="utf-8") as f:
         json.dump(payload, f, indent=2, ensure_ascii=False)

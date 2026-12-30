@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from modules.evaluator import (
     ASSET_EVAL_CONFIG,
     EVAL_VERSION,
+    _classify_direction,
     build_perf_payload,
     evaluate_asset_call,
     merge_eval_results,
@@ -88,6 +89,10 @@ def test_fill_sin_tocar_niveles():
     assert r["level_hit"] is None
     assert r["r_realized"] == 0.39
     assert r["hit"] is True
+    assert r["direction_result"] == "win"
+    assert r["filled"] is True
+    assert round(r["band"], 2) == 0.45
+    assert round(r["move_raw"], 4) == 2.0
 
 
 def test_fill_sin_niveles_cierra_a_mercado_en_short():
@@ -100,6 +105,7 @@ def test_fill_sin_niveles_cierra_a_mercado_en_short():
     assert r["outcome"] == "none"
     assert r["exit_reason"] == "horizon_close"
     assert r["r_realized"] == 0.59
+    assert r["direction_result"] == "win"
 
 
 def test_cierre_horizonte_puede_ser_negativo_sin_tocar_stop():
@@ -112,6 +118,41 @@ def test_cierre_horizonte_puede_ser_negativo_sin_tocar_stop():
     assert r["exit_reason"] == "horizon_close"
     assert r["level_hit"] is None
     assert r["r_realized"] == -0.41
+    assert r["direction_result"] == "loss"
+    assert r["hit"] is False
+
+
+def test_classify_direction_banda_simetrica():
+    assert _classify_direction("LONG", 0.45, 0.45) == "flat"
+    assert _classify_direction("LONG", 0.4501, 0.45) == "win"
+    assert _classify_direction("LONG", -0.45, 0.45) == "flat"
+    assert _classify_direction("LONG", -0.4501, 0.45) == "loss"
+    assert _classify_direction("SHORT", -0.45, 0.45) == "flat"
+    assert _classify_direction("SHORT", -0.4501, 0.45) == "win"
+    assert _classify_direction("SHORT", 0.45, 0.45) == "flat"
+    assert _classify_direction("SHORT", 0.4501, 0.45) == "loss"
+    assert _classify_direction(None, 1.0, 0.45) is None
+
+
+def test_direction_result_flat_y_loss_en_short():
+    bars = [_bar(100.2, 100.3, 99.9)]
+    flat_long = evaluate_asset_call(
+        "SP500", _long_call(), 100.0, bars, complete=True)
+    assert flat_long["direction_result"] == "flat"
+    assert flat_long["hit"] is False
+    assert abs(flat_long["move_raw"] - 0.2) < 1e-9
+
+    call_short = {"decision": "SHORT", "entry": 100.0, "stop": 105.0,
+                  "tp1": 90.0, "tp2": 85.0, "bias": -40}
+    flat_short = evaluate_asset_call(
+        "SP500", call_short, 100.0, bars, complete=True)
+    assert flat_short["direction_result"] == "flat"
+
+    bars_up = [_bar(100.5, 100.6, 99.9)]
+    loss_short = evaluate_asset_call(
+        "SP500", call_short, 100.0, bars_up, complete=True)
+    assert loss_short["direction_result"] == "loss"
+    assert loss_short["hit"] is False
 
 
 def test_yields_en_puntos_porcentuales_y_anomalia():
@@ -273,3 +314,54 @@ def test_write_back_calls_conserva_eval_de_otra_version(tmp_path):
     versions = sorted(r["eval_version"] for r in out["eval"])
     assert versions == [2, EVAL_VERSION]
     assert out["evaluated"] is True
+
+
+def test_direction_filled_excluye_no_fill_en_payload():
+    # LONG con entrada 100 que no se llena (vela 100.5-102) y sube 1%: win.
+    bars = [_bar(101, 102, 100.5)]
+    r_no_fill = evaluate_asset_call(
+        "SP500", _long_call(), 100.0, bars, complete=True)
+    assert r_no_fill["outcome"] == "no_fill"
+    assert r_no_fill["filled"] is False
+    assert r_no_fill["direction_result"] == "win"
+    r_no_fill["eval_version"] = EVAL_VERSION
+
+    r_filled = _row(
+        asset="SP500", eval_version=EVAL_VERSION, hit=False,
+        direction_result="loss", filled=True, outcome="stop")
+
+    agg = build_perf_payload([r_no_fill, r_filled])["aggregated"]
+    assert agg["direction_all"]["n"] == 2
+    assert agg["direction_all"]["win"] == 1
+    assert agg["direction_all"]["loss"] == 1
+    assert agg["direction_filled"]["n"] == 1
+    assert agg["direction_filled"]["win"] == 0
+    assert agg["direction_filled"]["loss"] == 1
+    assert agg["by_asset"]["SP500"]["direction_all"]["n"] == 2
+    assert agg["by_asset"]["SP500"]["direction_filled"]["n"] == 1
+
+
+def test_direction_stats_tasas_y_filled():
+    rows = [
+        _row(direction_result="win", filled=True, outcome="tp1", hit=True),
+        _row(direction_result="loss", filled=True, outcome="stop", hit=False),
+        _row(direction_result="flat", filled=True, outcome="none", hit=False),
+        _row(direction_result="win", filled=False, outcome="no_fill", hit=True),
+        _row(direction_result="loss", filled=False, outcome="no_fill", hit=False),
+    ]
+    agg = build_perf_payload(rows)["aggregated"]
+    df = agg["direction_filled"]
+    assert df["win"] == 1 and df["loss"] == 1 and df["flat"] == 1
+    assert df["n"] == 3
+    assert df["win_rate"] == 33.3
+    assert df["loss_rate"] == 33.3
+    assert df["flat_rate"] == 33.3
+    assert df["win_rate_non_flat"] == 50.0
+
+    da = agg["direction_all"]
+    assert da["win"] == 2 and da["loss"] == 2 and da["flat"] == 1
+    assert da["n"] == 5
+    assert da["win_rate"] == 40.0
+    assert da["loss_rate"] == 40.0
+    assert da["flat_rate"] == 20.0
+    assert da["win_rate_non_flat"] == 50.0
