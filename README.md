@@ -558,6 +558,8 @@ Cada brief genera una entrada en `output/calls.jsonl` con:
 - `prompt_version`
 - `structured` (JSON normalizado al esquema rico)
 - `snapshot` (precios + bias scores al momento del brief — ground truth)
+- `shadow_signal` (señal multi-TF 4H/1H/15m en modo sombra; aditiva, solo
+  observación — ver abajo)
 - `synthetic` (si el JSON fue sintetizado por el fallback)
 - `evaluated` (lo marca el evaluador; `false` hasta entonces)
 
@@ -833,6 +835,28 @@ el signo del score y el resultado es `win`/`loss`/`flat` con la banda simétrica
 
 `--min-train` (default 100) y `--score-tolerance` (default 2) permiten repetir
 el estudio con otros umbrales; requieren al menos dos meses con datos.
+
+### Señal multi-TF en sombra (S1, solo observación)
+
+`modules/shadow_signal.py` (`SHADOW_SIGNAL_VERSION = "1.0"`) calcula una señal
+determinista para `BTCUSDT` a partir de los indicadores ya computados sobre
+velas cerradas en 4H, 1H y 15M. Es solo observación: se persiste como campo
+aditivo `shadow_signal` en `calls.jsonl` y **no** se inyecta al prompt ni
+modifica `decision_engine`, evaluador, entregables ni dashboard.
+
+- Por TF: `raw = clamp(0.6 * trend + 0.4 * momentum, -1, 1)` reutilizando
+  `_trend_score` y `_momentum_score` de `bias_engine`; si `ADX14 < 15` (rango)
+  se atenúa a la mitad (`score = raw * 0.5`); si falta ADX no se atenúa.
+- Agregado: `composite = 0.50*4h + 0.30*1h + 0.20*15m` (redondeo 4 decimales).
+- Dirección: `LONG` si `composite >= 0.20`; `SHORT` si `<= -0.20`; si no,
+  `NEUTRAL`. `aligned` es `true` solo si los tres scores tienen el mismo signo
+  estricto.
+- Si falta o falla cualquier TF: `status="incomplete"`, `direction`,
+  `composite` y `aligned` quedan `null`, y el detalle del TF guarda
+  `available=false` con el motivo. Un fallo al calcular la señal en `brief.py`
+  se loguea y se omite el campo sin abortar el brief.
+- No cambia `PROMPT_VERSION`, `EVAL_VERSION`, `BIAS_VERSION` ni
+  `DECISION_ENGINE_VERSION`.
 
 ### Features por call (aprendizaje)
 
@@ -1124,6 +1148,8 @@ Remove-Item -Recurse -Force .\.cache
 | Hecho | Fase 23 (datos/calidad): RSI sin bug de racha pura; indicadores multi-TF solo con velas cerradas (1w/1d/4h/1h/15m); métricas 30d reales y anualización por TF/mercado; L/S y taker Binance ordenados/casteados; fallback de ingesta Bybit→OKX perpetuos; correlación alineada 90d con `n_eff`; CMC `None`; VWAP por sesión; fechas/DST/feriados y sesión fijada al inicio; QC determinista pre-LLM con NO TRADE automático; validación de `price` ±0.5 % vs snapshot; `llm_bias` vs `engine_bias_score` y bandas únicas; versiones de motores en `calls.jsonl` |
 | Hecho | Fase 24 (señal/motor, V2a): coherencia de `decision_engine` — `rr_min_ok` (R:R ≥ 2:1); `aggregate` solo vota activos tier P con datos, niveles válidos, R:R ≥ 2 y score ≥ 70; `scoring.total=null` si falta una dimensión; `best_setup` solo si niveles válidos, R:R ≥ 2, score ≥ 85 y scoring completo/total ≥ 85 (si no, `NO TRADE` y frase fija); `DECISION_ENGINE_VERSION=1.2` |
 | Hecho | Fase 25 (señal/motor, V2c-1): trazabilidad aditiva del bias — `bias_detail` por activo en `snapshot` y `features` con componentes crudos, pesos efectivos y pre-ADX, faltantes/redistribución, ADX e `is_crypto`; sin cambios de fórmula ni prompt (`BIAS_VERSION=1.1`) |
+| Hecho | Fase 26 (señal/motor, V2c-2): estudio offline walk-forward de pesos del bias y cortes ADX (`scripts/bias_weight_study.py`, solo lectura, sin cambios en producción) |
+| Hecho | Fase 27 (señal/motor, S1): señal multi-TF 4H/1H/15m de BTC en modo sombra (`modules/shadow_signal.py`, campo aditivo `shadow_signal` en `calls.jsonl`, sin efecto en prompt/decisión/evaluador; `SHADOW_SIGNAL_VERSION=1.0`) |
 | Pendiente | Alertas intradía (re-runs cada 30 min con bias score delta > threshold) |
 | Pendiente | Análisis de cohortes por modelo IA (hit rate por proveedor/modelo en el dashboard) |
 

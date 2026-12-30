@@ -75,6 +75,7 @@ def append_call(
     metadata: dict,
     synthetic: bool = False,
     features: dict | None = None,
+    shadow_signal: dict | None = None,
     now_utc: datetime | None = None,
 ) -> str:
     """
@@ -90,6 +91,8 @@ def append_call(
             poder filtrar/comparar luego.
         features: vector compacto por activo al momento del call
             (indicadores + geometría de niveles) para análisis posterior.
+        shadow_signal: señal multi-TF en modo sombra (aditiva, solo
+            observación; no interviene en prompt ni decisión).
         now_utc: instante fijo de la corrida (sesión fijada al inicio).
     """
     os.makedirs(output_dir, exist_ok=True)
@@ -138,6 +141,8 @@ def append_call(
         "synthetic": synthetic,
         "evaluated": False,  # se actualiza con evaluate_calls.py
     }
+    if shadow_signal is not None:
+        entry["shadow_signal"] = shadow_signal
     with open(path, "a", encoding="utf-8") as f:
         f.write(json.dumps(entry, default=str) + "\n")
     return path
