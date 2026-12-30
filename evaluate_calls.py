@@ -133,8 +133,18 @@ def _print_compare(report: dict, output_dir: str) -> None:
         print(f"  eval_version={version}  filas={stats['rows']}  "
               f"hit={ov['hit']} miss={ov['miss']} skip={ov['skip']}  "
               f"hit_rate={ov.get('hit_rate')}")
-        print(f"    Dirección filled: {_fmt_direction(stats.get('direction_filled', {}))}")
-        print(f"    Dirección todos:  {_fmt_direction(stats.get('direction_all', {}))}")
+        filled = stats.get("direction_filled", {})
+        all_dir = stats.get("direction_all", {})
+        print(f"    Dirección filled: {_fmt_direction(filled)}")
+        if filled.get("non_overlap"):
+            no = filled["non_overlap"]
+            print(f"      no solapado: n_calls={no.get('n_calls')} "
+                  f"n_eff={no.get('n_eff')} · {_fmt_direction(no)}")
+        print(f"    Dirección todos:  {_fmt_direction(all_dir)}")
+        if all_dir.get("non_overlap"):
+            no = all_dir["non_overlap"]
+            print(f"      no solapado: n_calls={no.get('n_calls')} "
+                  f"n_eff={no.get('n_eff')} · {_fmt_direction(no)}")
         if ex.get("r_mean") is not None:
             print(f"    R medio: {ex['r_mean']:+.3f} (n={ex['n_r']})")
         print(f"    Ejecución: tp1={ex['tp1']} "
@@ -351,8 +361,16 @@ def main():
     dir_all = agg.get("direction_all", {})
     print(f"  Dirección filled (sin no_fill): "
           f"{_fmt_direction(dir_filled)}")
+    if dir_filled.get("non_overlap"):
+        no = dir_filled["non_overlap"]
+        print(f"    no solapado: n_calls={no.get('n_calls')} "
+              f"n_eff={no.get('n_eff')} · {_fmt_direction(no)}")
     print(f"  Dirección todos (incl. no_fill): "
           f"{_fmt_direction(dir_all)}")
+    if dir_all.get("non_overlap"):
+        no = dir_all["non_overlap"]
+        print(f"    no solapado: n_calls={no.get('n_calls')} "
+              f"n_eff={no.get('n_eff')} · {_fmt_direction(no)}")
     if dir_filled.get("baselines"):
         _print_baselines(dir_filled, "    filled ")
     if dir_all.get("baselines"):

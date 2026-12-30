@@ -576,10 +576,18 @@ Mide la **decisión operativa** (`LONG`/`SHORT`) al cierre de un horizonte fijo
   (`logbook.build_market_snapshot`). Si la historia y el snapshot mezclan spot
   con perp (`basis_warning=true`), se marca `execution_excluded="basis_warning"`
   y se anula `r_realized` (se excluye del R de niveles y se reporta).
-- **Incertidumbre y muestra (stats v1, `STATS_VERSION = 1`):** cada bloque
+- **Incertidumbre y muestra (stats v2, `STATS_VERSION = 2`):** cada bloque
   direccional (global, por activo y por versión) incluye `n`, `win_ci95`
   (Wilson 95 % sobre `win_rate`) y `sample_insufficient = n < 30`. El panel HTML
   muestra `n`, el intervalo 95 % y el aviso de muestra insuficiente.
+- **Muestra no solapada (E9, stats v2):** como las 3 sesiones diarias comparten
+  horizonte de 24 h, se añade una estimación independiente greedy por activo
+  (`_select_non_overlapping_rows`: selecciona una fila solo si su `timestamp`
+  es posterior o igual al fin de la ventana seleccionada previa). En cada
+  `direction_all`/`direction_filled` (global y por activo) hay un bloque
+  `non_overlap` con `n_calls` (filas originales) y `n_eff` (muestra efectiva),
+  tasas, baselines y `win_ci95` calculado sobre `n_eff`. La consola y el panel
+  HTML muestran `n` y `n_eff`/IC del no solapado (columna `n_eff` por activo).
 - **Líneas base:** calculadas sobre las mismas filas de cada universo
   (`direction_filled` y `direction_all` por separado):
   - `always_long`: evalúa cada movimiento como LONG con la misma banda.
@@ -589,8 +597,9 @@ Mide la **decisión operativa** (`LONG`/`SHORT`) al cierre de un horizonte fijo
     `flat = n_flat`, con la misma `n`.
   - Cada línea base reporta `win/loss/flat/n`, tasas, `win_ci95` y
     `sample_insufficient`.
-- `stats_version` se guarda en `perf.json`; E3b no cambia fórmulas por fila, por
-  eso `EVAL_VERSION` sigue en 5.
+- `stats_version` se guarda en `perf.json`; las mejoras de agregación
+  (Wilson, baselines, no solapado) no cambian fórmulas por fila, por eso no
+  suben `EVAL_VERSION` (actualmente `stats_version=2`).
 - Ejecución de niveles con fill obligatorio (la vela solapa `entry` o la zona
   `[entry_low, entry_high]`). En cada vela el stop se comprueba antes que el
   TP: si ambos se tocan, gana el stop (criterio conservador). El primer TP
@@ -1027,6 +1036,7 @@ Remove-Item -Recurse -Force .\.cache
 | Hecho | Fase 18 (medición): evaluador v9 — `infer_direction` no inventa trades con texto libre (solo `decision` accionable; inferencia por entry/stop solo en legacy explícito) y `levels_valid` único compartido con `decision_engine` (`modules/validation.py`) |
 | Hecho | Fase 19 (medición): evaluador v10 — calibración sobre el mismo subconjunto `n` que declaró `probability`; contrato `probability` 0–100 (fracción solo legacy) y `confidence` original conservada en `decision_engine` |
 | Hecho | Fase 20 (medición): feedback al prompt sin reglas obligatorias con muestras pequeñas — observaciones empíricas solo con `n>=30` y evidencia de Wilson; IC95 y n visibles; contrato de `probability` y sin techo fijo `+10pp`; `PROMPT_VERSION = v2.0.1` |
+| Hecho | Fase 21 (medición): muestra no solapada por activo (`n_calls` vs `n_eff`, Wilson sobre `n_eff`) para calls 4h/24h solapados; `stats_version=2` en `perf.json`, consola y panel HTML |
 | Pendiente | Alertas intradía (re-runs cada 30 min con bias score delta > threshold) |
 | Pendiente | Análisis de cohortes por modelo IA (hit rate por proveedor/modelo en el dashboard) |
 

@@ -1210,8 +1210,9 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             if (!st || !st.n) return 'sin datos';
             var ci = st.win_ci95 ? (' · IC95 ' + Number(st.win_ci95[0]).toFixed(1) + '–' + Number(st.win_ci95[1]).toFixed(1) + '%') : '';
             var flag = st.sample_insufficient ? ' · ⚠ muestra insuficiente (n<30)' : '';
+            var nTxt = (st.n_eff !== undefined && st.n_eff !== null) ? ('n_eff=' + st.n_eff + (st.n_calls !== undefined ? '/' + st.n_calls : '')) : ('n=' + st.n);
             return 'win ' + pct(st.win_rate) + ' · loss ' + pct(st.loss_rate) + ' · flat ' + pct(st.flat_rate) +
-                ' · n=' + st.n + ci + ' (win no-flat ' + pct(st.win_rate_non_flat) + ')' + flag;
+                ' · ' + nTxt + ci + ' (win no-flat ' + pct(st.win_rate_non_flat) + ')' + flag;
         }}
         function baselineTable(st, title) {{
             if (!st || !st.n) return '';
@@ -1276,8 +1277,14 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 
         if (hasDir) {{
             html += '<div class="perf-summary"><strong>Dirección (fills):</strong> ' + fmtDirRow(dirF) + '</div>';
+            if (dirF.non_overlap) {{
+                html += '<div class="perf-summary sub"><strong>No solapado (fills, greedy por activo):</strong> ' + fmtDirRow(dirF.non_overlap) + '</div>';
+            }}
             if (dirA && typeof dirA.n === 'number') {{
                 html += '<div class="perf-summary sub"><strong>Dirección (todos, incl. no_fill):</strong> ' + fmtDirRow(dirA) + '</div>';
+            }}
+            if (dirA && dirA.non_overlap) {{
+                html += '<div class="perf-summary sub"><strong>No solapado (todos):</strong> ' + fmtDirRow(dirA.non_overlap) + '</div>';
             }}
             html += baselineTable(dirF, 'Líneas base vs sistema (fills)');
             if (dirA) html += baselineTable(dirA, 'Líneas base vs sistema (todos, incl. no_fill)');
@@ -1327,6 +1334,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             Object.keys(p.by_asset).forEach(function(nm) {{
                 var st = p.by_asset[nm] || {{}};
                 var df = (hasDir && st.direction_filled && typeof st.direction_filled.n === 'number') ? st.direction_filled : null;
+                var no = (df && df.non_overlap) ? df.non_overlap : null;
                 var tt = (st.hit || 0) + (st.miss || 0);
                 assetStats.push({{
                     name: nm,
@@ -1334,8 +1342,10 @@ HTML_TEMPLATE = """<!DOCTYPE html>
                     loss: df ? df.loss : (st.miss || 0),
                     flat: df ? df.flat : 0,
                     n: df ? df.n : tt,
+                    nEff: no ? no.n_eff : null,
                     rate: df ? df.win_rate : (tt > 0 ? (st.hit || 0) / tt * 100 : null),
                     ci: (df && df.win_ci95) ? df.win_ci95 : null,
+                    ciEff: (no && no.win_ci95) ? no.win_ci95 : null,
                     insuff: !!(df && df.sample_insufficient),
                     stops: (st.execution && st.execution.stop) ? st.execution.stop : (st.execution ? 0 : '—'),
                     rmean: (st.execution && st.execution.r_mean != null) ? (st.execution.r_mean + 'R') : '—'
@@ -1358,15 +1368,18 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         if (assetStats.length > 0) {{
             if (hasDir) {{
                 html += '<div class="perf-table-scroll"><table class="perf-table"><thead><tr>' +
-                        '<th>Activo</th><th>Win</th><th>Loss</th><th>Flat</th><th>n</th><th>Win rate</th><th>IC95</th><th>R</th></tr></thead><tbody>';
+                        '<th>Activo</th><th>Win</th><th>Loss</th><th>Flat</th><th>n</th><th>n_eff</th><th>Win rate</th><th>IC95</th><th>IC95 no-sol</th><th>R</th></tr></thead><tbody>';
                 for (var i = 0; i < assetStats.length; i++) {{
                     var a = assetStats[i];
                     var rateTxt = a.rate === null || a.rate === undefined ? '—' : Number(a.rate).toFixed(1) + '%';
                     var ciTxt = a.ci ? (a.ci[0] + '%–' + a.ci[1] + '%') : '—';
+                    var ciEffTxt = a.ciEff ? (a.ciEff[0] + '%–' + a.ciEff[1] + '%') : '—';
+                    var nEffTxt = (a.nEff === null || a.nEff === undefined) ? '—' : a.nEff;
                     var insuff = a.insuff ? ' <span style="color:var(--warning-strong)">⚠</span>' : '';
                     html += '<tr><td>' + esc(a.name) + '</td><td>' + a.win + '</td><td>' +
                             a.loss + '</td><td>' + a.flat + '</td><td>' + a.n + insuff +
-                            '</td><td>' + rateTxt + '</td><td>' + ciTxt + '</td><td>' + a.rmean + '</td></tr>';
+                            '</td><td>' + nEffTxt + '</td><td>' + rateTxt + '</td><td>' + ciTxt +
+                            '</td><td>' + ciEffTxt + '</td><td>' + a.rmean + '</td></tr>';
                 }}
                 html += '</tbody></table></div>';
             }} else {{
