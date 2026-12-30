@@ -752,6 +752,24 @@ POR ACTIVO / POR PROMPT VERSION / POR SESIÓN / POR EVAL VERSION
 de filas que declararon probability, con `n_hits`/`n_misses`) y el Brier score.
 Una `probability` alta con `actual` bajo indica sobreconfianza.
 
+### Estudio offline de umbrales (fijo vs ATR, solo lectura)
+
+`scripts/eval_threshold_study.py` compara el umbral fijo actual (`band` de cada
+fila, `threshold + cost`) contra `k * f_atr14_pct + cost` (ATR14 D1 % del
+logbook) con **walk-forward mensual**: para evaluar un mes elige `k` solo con
+meses anteriores (rejilla prefijada `0.5, 0.75, 1.0, 1.25, 1.5`,
+`min_train_rows=30`) y evalúa en el mes siguiente. No modifica `output/` ni los
+umbrales de producción; reporta `n`, `win_rate`, IC95 de Wilson, `k` elegido por
+mes y conteo de meses mejor/peor. Solo escribe JSON si se pasa `--output`.
+
+```powershell
+.\venv\Scripts\python.exe scripts\eval_threshold_study.py
+.\venv\Scripts\python.exe scripts\eval_threshold_study.py --output $env:TEMP\threshold_study.json
+```
+
+Un cambio de umbrales en producción exige PR aparte aprobado y `EVAL_VERSION`
+nuevo.
+
 ### Features por call (aprendizaje)
 
 Cada entrada nueva del logbook guarda `features` por activo (`modules/logbook.py`
@@ -1037,6 +1055,7 @@ Remove-Item -Recurse -Force .\.cache
 | Hecho | Fase 19 (medición): evaluador v10 — calibración sobre el mismo subconjunto `n` que declaró `probability`; contrato `probability` 0–100 (fracción solo legacy) y `confidence` original conservada en `decision_engine` |
 | Hecho | Fase 20 (medición): feedback al prompt sin reglas obligatorias con muestras pequeñas — observaciones empíricas solo con `n>=30` y evidencia de Wilson; IC95 y n visibles; contrato de `probability` y sin techo fijo `+10pp`; `PROMPT_VERSION = v2.0.1` |
 | Hecho | Fase 21 (medición): muestra no solapada por activo (`n_calls` vs `n_eff`, Wilson sobre `n_eff`) para calls 4h/24h solapados; `stats_version=2` en `perf.json`, consola y panel HTML |
+| Hecho | Fase 22 (medición): estudio offline walk-forward de umbrales fijo vs `k*ATR14` (`scripts/eval_threshold_study.py`, solo lectura, sin cambios en producción) |
 | Pendiente | Alertas intradía (re-runs cada 30 min con bias score delta > threshold) |
 | Pendiente | Análisis de cohortes por modelo IA (hit rate por proveedor/modelo en el dashboard) |
 
