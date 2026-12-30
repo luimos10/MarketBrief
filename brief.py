@@ -345,6 +345,9 @@ def main():
         except Exception as e:
             logger.warning(f"  [shadow_signal] Falló: {e}")
             shadow_signal = None
+        shadow_structure = market_data.get("shadow_structure")
+        if not isinstance(shadow_structure, dict):
+            shadow_structure = None
         calls_path = append_call(
             config.OUTPUT_DIR,
             structured,
@@ -358,6 +361,7 @@ def main():
             synthetic=is_synthetic,
             features=features,
             shadow_signal=shadow_signal,
+            shadow_structure=shadow_structure,
             now_utc=run_utc,
         )
         flag = " (synthetic)" if is_synthetic else ""
