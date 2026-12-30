@@ -8,8 +8,13 @@ recalcula los campos cuantitativos del JSON estructurado antes de
 guardarlo en el logbook/sidecar/dashboard:
 
   - `rr` y `ev_r` a partir de entry/stop/tp1/tp2 (no del LLM).
+  - `rr_min_ok` (R:R >= 2:1) y `levels_valid` (geometría coherente).
   - `aggregate.main_assets_average_bias` y `aggregate.decision` desde
-    los sesgos/decisión de los activos tier P.
+    los activos tier P que votan válidamente (datos, niveles, R:R y
+    score >= 70).
+  - `scoring.total` como suma de las 5 dimensiones; `null` si falta una.
+  - `best_setup` solo si califica como oportunidad principal
+    (levels_valid, R:R >= 2, score >= 85, scoring completo y sin QC).
   - `report.date` (ISO) y `report.model` (modelo real usado).
   - Marca `levels_valid=False` cuando los niveles son incoherentes
     (p.ej. TP de un LONG por debajo de la entrada).
@@ -26,7 +31,20 @@ from modules.validation import levels_valid, normalize_probability
 
 MAIN_ASSETS = ("BTC", "SP500", "NASDAQ", "GOLD", "OIL")
 RR_TOL = 0.05
-DECISION_ENGINE_VERSION = "1.1"
+DECISION_ENGINE_VERSION = "1.2"
+# Reglas del Prompt Maestro (secciones 10 y 11):
+# - oportunidad principal: score >= 85 y R:R mínimo 2:1
+# - activo descartado si score < 70
+MIN_RR = 2.0
+MIN_VOTE_SCORE = 70.0
+MIN_BEST_SCORE = 85.0
+SCORING_CAPS = {
+    "macro_fundamental": 20.0,
+    "structure": 25.0,
+    "indicators_volume": 20.0,
+    "liquidity_positioning": 15.0,
+    "rr_invalidation": 20.0,
+}
 # Tolerancia para validar el precio cotizado por el LLM contra el snapshot.
 SNAPSHOT_PRICE_TOL = 0.005  # ±0.5 %
 ASSET_INTERNAL = {
@@ -192,6 +210,7 @@ def _fix_levels(d: dict, direction: str, label: str,
                 f"(entry={entry}, stop={stop}, tp1={tp1}) — rr/ev_r anulados")
         d["levels_valid"] = False
         d["rr"] = None
+        d["rr_min_ok"] = None
         d["ev_r"] = None
         d["ev_r_calibrated"] = False
         return
@@ -209,6 +228,14 @@ def _fix_levels(d: dict, direction: str, label: str,
                 f"{label}: rr {declared} → {round(rr_eff, 2)} "
                 f"(calculado de entry/stop/tp)")
         d["rr"] = round(rr_eff, 2)
+    else:
+        if declared is not None:
+            corrections.append(
+                f"{label}: rr {declared} → null (sin TP1/TP2)")
+        d["rr"] = None
+    # R:R mínimo 2:1 (Prompt Maestro §11) sobre el rr redondeado mostrado.
+    d["rr_min_ok"] = (None if d["rr"] is None
+                      else bool(d["rr"] >= MIN_RR))
     raw_p = d.get("probability")
     pct, prob_status = normalize_probability(
         raw_p, legacy=legacy_probability)
@@ -228,6 +255,78 @@ def _fix_levels(d: dict, direction: str, label: str,
     d["ev_r_calibrated"] = False
 
 
+def _asset_score(d: dict) -> float | None:
+    """Score 0-100 del activo (setup_score o, si falta, confidence)."""
+    score = _f(d.get("setup_score"))
+    if score is None:
+        score = _f(d.get("confidence"))
+    return score
+
+
+def _vote_rejection(d: dict) -> str | None:
+    """Motivo por el que un activo no cuenta como voto operable (None = válido).
+
+    Un voto LONG/SHORT exige datos disponibles, niveles geométricamente
+    válidos, R:R >= MIN_RR y score >= MIN_VOTE_SCORE.
+    """
+    dec = normalize_decision(d.get("decision"))
+    if dec not in ("LONG", "SHORT"):
+        return "sin decisión operativa"
+    if d.get("data_available") is False:
+        return "data_available=false"
+    if d.get("levels_valid") is not True:
+        return "niveles inválidos"
+    if d.get("rr_min_ok") is not True:
+        rr = _f(d.get("rr"))
+        if rr is None:
+            return "sin R:R calculable"
+        return f"R:R {rr:g} < {MIN_RR:g}"
+    score = _asset_score(d)
+    if score is None:
+        return "sin setup_score"
+    if score < MIN_VOTE_SCORE:
+        return f"setup_score {score:g} < {MIN_VOTE_SCORE:g}"
+    return None
+
+
+def _best_rejection(best: dict, assets: dict) -> str | None:
+    """Motivo por el que best_setup no califica como oportunidad principal."""
+    asset = best.get("asset")
+    if not asset:
+        return "sin activo"
+    direction = normalize_decision(best.get("direction"))
+    if direction not in ("LONG", "SHORT"):
+        return "sin dirección operativa"
+    ref = assets.get(asset)
+    if not isinstance(ref, dict):
+        ref = assets.get(str(asset).upper())
+    if not isinstance(ref, dict):
+        return f"activo {asset} no está en assets"
+    ref_dec = normalize_decision(ref.get("decision"))
+    if ref_dec != direction:
+        return f"dirección {direction} ≠ decisión del activo {ref_dec}"
+    if (ref.get("data_available") is False
+            or best.get("data_available") is False):
+        return "data_available=false"
+    if best.get("levels_valid") is not True:
+        return "niveles inválidos"
+    if best.get("rr_min_ok") is not True:
+        rr = _f(best.get("rr"))
+        if rr is None:
+            return "sin R:R calculable"
+        return f"R:R {rr:g} < {MIN_RR:g}"
+    score = _f(best.get("setup_score"))
+    if score is None:
+        score = _f(best.get("score"))
+    if score is None:
+        score = _f(best.get("confidence"))
+    if score is None:
+        return "sin setup_score"
+    if score < MIN_BEST_SCORE:
+        return f"setup_score {score:g} < {MIN_BEST_SCORE:g}"
+    return None
+
+
 def _aggregate(assets: dict, corrections: list[str],
                declared_decision: str | None = None) -> dict:
     biases = []
@@ -242,12 +341,16 @@ def _aggregate(assets: dict, corrections: list[str],
         b = _bias_num(d.get("bias"))
         if b is not None:
             biases.append(b)
-        score = _f(d.get("setup_score"))
-        if score is None:
-            score = _f(d.get("confidence"))
+        score = _asset_score(d)
         if score is not None:
             scores.append(score)
         dec = normalize_decision(d.get("decision"))
+        reason = _vote_rejection(d)
+        if reason is not None:
+            if dec in ("LONG", "SHORT"):
+                corrections.append(
+                    f"{name}: voto {dec} ignorado en aggregate ({reason})")
+            continue
         if dec == "LONG":
             longs += 1
         elif dec == "SHORT":
@@ -387,27 +490,37 @@ def apply_decision_engine(structured: dict | None, ai_label: str | None = None,
 
     # ── scoring: suma determinista de las 5 dimensiones (máx. 100) ──
     scoring = structured.get("scoring")
+    scoring_incomplete = False
+    scoring_total: float | None = None
     if isinstance(scoring, dict):
-        scoring_caps = {
-            "macro_fundamental": 20.0, "structure": 25.0,
-            "indicators_volume": 20.0, "liquidity_positioning": 15.0,
-            "rr_invalidation": 20.0,
-        }
-        vals = {k: _f(scoring.get(k)) for k in scoring_caps}
-        if all(v is not None for v in vals.values()):
-            for k, cap in scoring_caps.items():
-                v = vals[k]
-                if v < 0 or v > cap:
-                    fixed = round(min(max(v, 0.0), cap), 1)
-                    corrections.append(
-                        f"scoring.{k} {v} fuera de rango → {fixed} (0-{cap:g})")
-                    vals[k] = fixed
-                    scoring[k] = fixed
+        vals = {k: _f(scoring.get(k)) for k in SCORING_CAPS}
+        for k, cap in SCORING_CAPS.items():
+            v = vals[k]
+            if v is not None and (v < 0 or v > cap):
+                fixed = round(min(max(v, 0.0), cap), 1)
+                corrections.append(
+                    f"scoring.{k} {v} fuera de rango → {fixed} (0-{cap:g})")
+                vals[k] = fixed
+                scoring[k] = fixed
+        missing = [k for k, v in vals.items() if v is None]
+        if missing:
+            # Regla 4 del contrato: una dimensión sin puntuar deja total null.
+            scoring_incomplete = True
+            declared = _f(scoring.get("total"))
+            if declared is not None:
+                corrections.append(
+                    f"scoring.total {declared} → null "
+                    f"(faltan dimensiones: {', '.join(missing)})")
+            scoring["total"] = None
+        else:
             total = round(sum(vals.values()), 1)
             declared = _f(scoring.get("total"))
             if declared is None or abs(declared - total) > 0.5:
                 corrections.append(f"scoring.total {declared} → {total} (suma)")
             scoring["total"] = total
+            scoring_total = total
+    scoring_low = (scoring_total is not None
+                   and scoring_total < MIN_BEST_SCORE)
 
     # ── aggregate determinista ──
     old_agg = structured.get("aggregate") if isinstance(
@@ -424,7 +537,7 @@ def apply_decision_engine(structured: dict | None, ai_label: str | None = None,
     merged.update(new_agg)
     structured["aggregate"] = merged
 
-    # ── best_setup: mismos checks ──
+    # ── best_setup: oportunidad principal solo si cumple las reglas ──
     best = structured.get("best_setup")
     if not isinstance(best, dict):
         best = {}
@@ -471,25 +584,69 @@ def apply_decision_engine(structured: dict | None, ai_label: str | None = None,
     if best.get("sl") is None and best.get("stop") is not None:
         best["sl"] = best["stop"]
 
-    # Fallback determinista: si el LLM omitió best_setup pero hay un setup
-    # activo (LONG/SHORT con niveles), usar el de mayor score.
-    if not _best_has_setup(best):
+    # Niveles deterministas y calidad coherente con el score /100.
+    _fix_levels(best, normalize_decision(best.get("direction")) or "",
+                "best_setup", corrections,
+                legacy_probability=legacy_probability)
+    score = _f(best.get("setup_score"))
+    if score is None:
+        score = _f(best.get("score"))
+    if score is None:
+        score = _f(best.get("confidence"))
+    if score is None and best.get("asset"):
+        ref = assets.get(best["asset"]) or assets.get(
+            str(best["asset"]).upper())
+        if isinstance(ref, dict):
+            score = _f(ref.get("setup_score"))
+            if score is None:
+                score = _f(ref.get("confidence"))
+    if score is not None:
+        score = round(min(max(score, 0.0), 100.0), 1)
+        best["setup_score"] = score
+        if _f(best.get("confidence")) is None:
+            best["confidence"] = score
+        expected_quality = setup_quality_label(score)
+        if best.get("quality") != expected_quality:
+            if best.get("quality"):
+                corrections.append(
+                    f"best_setup.quality {best['quality']} → "
+                    f"{expected_quality} (score {score})")
+            best["quality"] = expected_quality
+
+    # Rechazar la oportunidad principal si es incoherente: niveles, R:R
+    # mínimo 2:1, score <85, activo sin decisión operativa o scoring
+    # incompleto (regla 4 del contrato: sin dimensión no hay oportunidad).
+    if best:
+        reason = _best_rejection(best, assets)
+        if reason is None and scoring_incomplete:
+            reason = "scoring incompleto (falta dimensión)"
+        if reason is None and scoring_low:
+            reason = f"scoring.total {scoring_total:g} < {MIN_BEST_SCORE:g}"
+        if reason is not None:
+            corrections.append(
+                f"best_setup {best.get('asset') or '?'} → vacío ({reason})")
+            best.clear()
+
+    # Fallback determinista: si no hay best_setup válido, usar el mejor
+    # activo elegible (mismas reglas: niveles, R:R>=2, score>=85, datos).
+    if (not best and not scoring_incomplete and not scoring_low
+            and not qc_global_no_trade):
         candidates = []
         for name, d in assets.items():
             if not isinstance(d, dict):
                 continue
-            dec = normalize_decision(d.get("decision"))
-            if dec not in ("LONG", "SHORT"):
+            if _vote_rejection(d) is not None:
                 continue
+            score = _asset_score(d)
+            if score is None or score < MIN_BEST_SCORE:
+                continue
+            dec = normalize_decision(d.get("decision"))
             entry = _f(d.get("entry"))
             stop = _f(d.get("stop"))
             tp1 = _f(d.get("tp1"))
             if entry is None or stop is None or tp1 is None:
                 continue
-            score = _f(d.get("setup_score"))
-            if score is None:
-                score = _f(d.get("confidence"))
-            candidates.append((score if score is not None else 0.0, name, d, dec))
+            candidates.append((score, name, d, dec))
         if candidates:
             score, name, d, dec = max(candidates, key=lambda x: x[0])
             best.update({
@@ -519,38 +676,15 @@ def apply_decision_engine(structured: dict | None, ai_label: str | None = None,
             })
             corrections.append(
                 f"best_setup vacío → {name} {dec} (mejor setup activo)")
+            _fix_levels(best, dec, "best_setup", corrections,
+                        legacy_probability=legacy_probability)
 
-    _fix_levels(best, normalize_decision(best.get("direction")) or "",
-                "best_setup", corrections,
-                legacy_probability=legacy_probability)
-    # Calidad coherente con el score /100 (Alta/Media/Baja).
-    score = _f(best.get("setup_score"))
-    if score is None:
-        score = _f(best.get("score"))
-    if score is None:
-        score = _f(best.get("confidence"))
-    if score is None and best.get("asset"):
-        ref = assets.get(best["asset"]) or assets.get(
-            str(best["asset"]).upper())
-        if isinstance(ref, dict):
-            score = _f(ref.get("setup_score"))
-            if score is None:
-                score = _f(ref.get("confidence"))
-    if score is not None:
-        score = round(min(max(score, 0.0), 100.0), 1)
-        best["setup_score"] = score
-        if _f(best.get("confidence")) is None:
-            best["confidence"] = score
-        expected_quality = setup_quality_label(score)
-        if best.get("quality") != expected_quality:
-            if best.get("quality"):
-                corrections.append(
-                    f"best_setup.quality {best['quality']} → "
-                    f"{expected_quality} (score {score})")
-            best["quality"] = expected_quality
-
-    # Regla del contrato: sin setup activo no hay oportunidad del día.
+    # Regla del contrato: sin setup válido no hay oportunidad del día.
     if not _best_has_setup(best):
+        if best:
+            corrections.append(
+                "best_setup → vacío (setup incompleto sin elegibilidad)")
+            best.clear()
         merged = dict(structured.get("aggregate") or {})
         if normalize_decision(merged.get("decision")) != "NO TRADE":
             corrections.append(
