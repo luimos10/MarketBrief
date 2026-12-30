@@ -1953,7 +1953,9 @@ def deliver_brief(brief_text: str, method: str, config: dict) -> dict:
     results["markdown"] = md_path
 
     should_generate_html = method in ("html", "telegram", "both")
-    open_browser = config.get("open_browser", True) or method in ("telegram", "both")
+    open_browser = (
+        method in ("html", "both") and bool(config.get("open_browser", True))
+    )
 
     html_path = None
     if should_generate_html:

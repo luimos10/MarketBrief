@@ -58,6 +58,11 @@ def setup_logging():
 # ═══════════════════════════════════════════════════════
 
 
+EXIT_OK = 0
+EXIT_DELIVERY_ERROR = 2
+EXIT_LOGBOOK_ERROR = 3
+
+
 def _load_perf(output_dir: str) -> dict | None:
     """Carga output/perf.json (generado por evaluate_calls.py) para el dashboard."""
     import json
@@ -67,6 +72,20 @@ def _load_perf(output_dir: str) -> dict | None:
             return json.load(f)
     except (FileNotFoundError, json.JSONDecodeError):
         return None
+
+
+def delivery_failures(method: str, results: dict) -> list[str]:
+    """Devuelve los motivos por los que falló el canal de entrega solicitado."""
+    failures: list[str] = []
+    if method not in ("html", "telegram", "both"):
+        return [f"método de entrega desconocido: {method}"]
+    if method in ("html", "telegram", "both") and not results.get("html"):
+        failures.append("html no generado")
+    if method in ("telegram", "both") and results.get("telegram") != "enviado":
+        failures.append(
+            f"telegram={results.get('telegram', 'sin resultado')}"
+        )
+    return failures
 
 
 def main():
@@ -302,6 +321,7 @@ def main():
     except Exception as e:
         logger.warning(f"  [decision_engine] Falló: {e}")
 
+    logbook_error: Exception | None = None
     try:
         sidecar = save_json_sidecar(config.OUTPUT_DIR, structured)
         logger.info(f"  JSON sidecar: {sidecar}")
@@ -324,7 +344,8 @@ def main():
         logger.info(f"  Logbook{flag}: {calls_path} "
                     f"(features: {len(features)} activos)")
     except Exception as e:
-        logger.warning(f"  ✗ Logbook falló: {e}")
+        logbook_error = e
+        logger.error(f"  ✗ Logbook falló: {e}")
 
     # ── PASO 4: Entregar ──
     logger.info("")
@@ -355,16 +376,35 @@ def main():
 
     results = deliver_brief(brief_text, delivery_method, delivery_config)
 
+    failures = delivery_failures(delivery_method, results)
+    if failures:
+        logger.error(
+            f"✗ Entrega falló ({'; '.join(failures)}) — resultados: {results}")
+    if logbook_error is not None:
+        logger.error(f"✗ Logbook no registrado: {logbook_error}")
+
+    if failures:
+        exit_code = EXIT_DELIVERY_ERROR
+    elif logbook_error is not None:
+        exit_code = EXIT_LOGBOOK_ERROR
+    else:
+        exit_code = EXIT_OK
+
     # ── Resumen final ──
     logger.info("")
-    logger.info("╔══════════════════════════════════════════════╗")
-    logger.info("║              ✓  BRIEF COMPLETADO             ║")
-    logger.info("╚══════════════════════════════════════════════╝")
+    if exit_code == EXIT_OK:
+        logger.info("╔══════════════════════════════════════════════╗")
+        logger.info("║              ✓  BRIEF COMPLETADO             ║")
+        logger.info("╚══════════════════════════════════════════════╝")
+    else:
+        logger.error("╔══════════════════════════════════════════════╗")
+        logger.error("║           ✗  BRIEF CON ERRORES               ║")
+        logger.error("╚══════════════════════════════════════════════╝")
     for key, value in results.items():
         logger.info(f"  {key}: {value}")
     logger.info("")
 
-    return 0
+    return exit_code
 
 
 def _salvage_truncated_json(raw: str) -> str | None:

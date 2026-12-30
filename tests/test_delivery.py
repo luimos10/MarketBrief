@@ -1,6 +1,7 @@
 import json
 
-from modules.delivery import markdown_to_html, save_html
+from modules import delivery
+from modules.delivery import deliver_brief, markdown_to_html, save_html
 
 
 def test_markdown_escapa_html_crudo():
@@ -59,3 +60,84 @@ def test_save_html_acepta_structured_normal(tmp_path):
     html = open(path, encoding="utf-8").read()
     assert 'var BRIEF_DATA = {"assets": {"BTC": {"entry": 100.0' in html
     assert "Texto normal" in html
+
+
+def _stub_deliver_brief(monkeypatch, tg_ok=True):
+    calls = {"send_telegram": False}
+
+    monkeypatch.setattr(
+        delivery, "save_markdown",
+        lambda brief_text, output_dir: f"{output_dir}/brief.md",
+    )
+
+    def fake_save_html(*args, **kwargs):
+        calls["open_browser"] = kwargs.get("open_browser")
+        return f"{kwargs.get('output_dir', args[1])}/brief.html"
+
+    monkeypatch.setattr(delivery, "save_html", fake_save_html)
+
+    def fake_send(*args, **kwargs):
+        calls["send_telegram"] = True
+        return tg_ok
+
+    monkeypatch.setattr(delivery, "send_telegram_html", fake_send)
+    return calls
+
+
+def _delivery_cfg(tmp_path, open_browser):
+    return {
+        "output_dir": str(tmp_path),
+        "ai_provider": "gemini",
+        "ai_model": "test",
+        "prompt_version": "v2.0",
+        "open_browser": open_browser,
+        "telegram_token": "token",
+        "telegram_chat_id": "chat",
+    }
+
+
+def test_deliver_brief_html_abre_navegador_si_open_browser_true(monkeypatch, tmp_path):
+    calls = _stub_deliver_brief(monkeypatch)
+    results = deliver_brief(
+        "# Titulo\n\nCuerpo", "html", _delivery_cfg(tmp_path, True))
+
+    assert calls["open_browser"] is True
+    assert calls["send_telegram"] is False
+    assert results["html"].endswith(".html")
+    assert "telegram" not in results
+
+
+def test_deliver_brief_telegram_no_fuerza_open_browser(monkeypatch, tmp_path):
+    calls = _stub_deliver_brief(monkeypatch)
+    results = deliver_brief(
+        "# Titulo\n\nCuerpo", "telegram", _delivery_cfg(tmp_path, True))
+
+    assert calls["open_browser"] is False
+    assert calls["send_telegram"] is True
+    assert results["telegram"] == "enviado"
+
+
+def test_deliver_brief_telegram_respeta_open_browser_false(monkeypatch, tmp_path):
+    calls = _stub_deliver_brief(monkeypatch)
+    deliver_brief("# Titulo\n\nCuerpo", "telegram",
+                  _delivery_cfg(tmp_path, False))
+
+    assert calls["open_browser"] is False
+
+
+def test_deliver_brief_both_abre_solo_si_open_browser_true(monkeypatch, tmp_path):
+    calls = _stub_deliver_brief(monkeypatch)
+    deliver_brief("# Titulo\n\nCuerpo", "both", _delivery_cfg(tmp_path, True))
+    assert calls["open_browser"] is True
+
+    calls = _stub_deliver_brief(monkeypatch)
+    deliver_brief("# Titulo\n\nCuerpo", "both", _delivery_cfg(tmp_path, False))
+    assert calls["open_browser"] is False
+
+
+def test_deliver_brief_refleja_error_de_telegram(monkeypatch, tmp_path):
+    _stub_deliver_brief(monkeypatch, tg_ok=False)
+    results = deliver_brief(
+        "# Titulo\n\nCuerpo", "telegram", _delivery_cfg(tmp_path, False))
+
+    assert results["telegram"] == "error"
