@@ -30,7 +30,11 @@ import requests
 import yfinance as yf
 
 from modules.logbook import normalize_structured
-from modules.validation import levels_valid as _shared_levels_valid
+from modules.validation import (
+    levels_valid as _shared_levels_valid,
+    normalize_probability,
+    row_probability_pct,
+)
 
 logger = logging.getLogger("MarketBrief")
 
@@ -48,7 +52,10 @@ logger = logging.getLogger("MarketBrief")
 # v9 (2026-12-30): dirección solo si `decision` es accionable (inferencia por
 # entry/stop únicamente en esquemas legacy explícitos) y `levels_valid`
 # compartido con el motor de decisión.
-EVAL_VERSION = 9
+# v10 (2026-12-30): calibración sobre el mismo subconjunto n que declaró
+# probability; contrato probability 0-100 (fracción solo legacy); confidence
+# original sin sobrescribir en decision_engine.
+EVAL_VERSION = 10
 
 # Estadística agregada (Wilson 95 %, muestra mínima y líneas base). No cambia
 # las fórmulas por fila, por eso no sube EVAL_VERSION.
@@ -1016,6 +1023,13 @@ def evaluate_call(entry: dict, histories: dict, horizon_hours: int = 24,
         r["prompt_version"] = entry.get("prompt_version", "unknown")
         r["eval_version"] = EVAL_VERSION
 
+        legacy_flag = _is_legacy_direction_call(entry, call)
+        pct, pstatus = normalize_probability(
+            call.get("probability"), legacy=legacy_flag)
+        r["probability_status"] = pstatus
+        if pct is not None:
+            r["probability_pct"] = pct
+
         conf = _to_float(call.get("confidence"))
         if conf is None:
             conf = _to_float(call.get("setup_score"))
@@ -1232,26 +1246,14 @@ def _direction_block(rows: list[dict],
     return stats
 
 
-def _normalize_probability(value) -> float | None:
-    p = _to_float(value)
-    if p is None:
-        return None
-    if p > 1:
-        p /= 100
-    if not 0 <= p <= 1:
-        return None
-    return p
-
-
-def _bucket_probability(value) -> str:
-    p = _normalize_probability(value)
-    if p is None:
+def _bucket_probability_pct(pct: float | None) -> str:
+    if pct is None:
         return "n/d"
-    if p < 0.50:
+    if pct < 50:
         return "<50%"
-    if p < 0.60:
+    if pct < 60:
         return "50-60%"
-    if p < 0.70:
+    if pct < 70:
         return "60-70%"
     return ">=70%"
 
@@ -1336,6 +1338,8 @@ def _aggregate_perf_rows(results: list[dict], by_version: bool = True) -> dict:
     r_values = []
     probs = []
     brier_terms = []
+    cal_hits = 0
+    cal_misses = 0
     valid_rows = [r for r in results if isinstance(r, dict)]
     prev_map = _compute_previous_directions(valid_rows)
     direction_all_rows: list[dict] = []
@@ -1363,8 +1367,8 @@ def _aggregate_perf_rows(results: list[dict], by_version: bool = True) -> dict:
         _add(by_prompt_version[version], r.get("hit"))
         _add(by_session[session], r.get("hit"))
         _add(by_decision[decision], r.get("hit"))
-        _add(by_probability[_bucket_probability(
-            r.get("probability_declared"))], r.get("hit"))
+        prob_pct = row_probability_pct(r)
+        _add(by_probability[_bucket_probability_pct(prob_pct)], r.get("hit"))
         _add(by_confidence[_bucket_confidence(
             r.get("confidence_declared"))], r.get("hit"))
         _add(by_quality[r.get("signal_quality") or "n/d"], r.get("hit"))
@@ -1389,19 +1393,28 @@ def _aggregate_perf_rows(results: list[dict], by_version: bool = True) -> dict:
             asset_r[asset].append(r_realized)
             bar_r[bar_interval].append(r_realized)
 
-        p = _normalize_probability(r.get("probability_declared"))
-        if p is not None and r.get("hit") is not None:
+        if prob_pct is not None and r.get("hit") is not None:
+            p = prob_pct / 100.0
             probs.append(p)
             y = 1.0 if r.get("hit") is True else 0.0
             brier_terms.append((p - y) ** 2)
+            if r.get("hit") is True:
+                cal_hits += 1
+            else:
+                cal_misses += 1
 
     calibration = None
     if probs:
+        cal_total = cal_hits + cal_misses
         calibration = {
             "probability": round(sum(probs) / len(probs) * 100, 1),
-            "actual": _rate(overall),
+            "actual": (
+                round(cal_hits / cal_total * 100, 1) if cal_total else None
+            ),
             "brier": round(sum(brier_terms) / len(brier_terms), 4),
             "n": len(probs),
+            "n_hits": cal_hits,
+            "n_misses": cal_misses,
         }
     overall["calibration"] = calibration
     overall["hit_rate"] = _rate(overall)
@@ -1574,10 +1587,10 @@ def write_back_calls(path: str, entries: list[dict], results: list[dict]) -> Non
 
 
 def load_eval_results(path: str) -> list[dict]:
-    """Carga filas v2/v3 (las v1 tenían el bug de horizonte).
+    """Carga filas con eval_version >= 2 (las v1 tenían el bug de horizonte).
 
-    Se conservan las v2 y v3 para no perder el histórico; cada consumidor debe
-    separar/filtrar por `eval_version` (ver `build_perf_payload`).
+    Conserva todas las versiones históricas (v2, v3, …, EVAL_VERSION) para no
+    perder datos; cada consumidor debe filtrar por `eval_version`.
     """
     if not os.path.exists(path):
         return []
@@ -1591,7 +1604,10 @@ def load_eval_results(path: str) -> list[dict]:
                 r = json.loads(line)
             except json.JSONDecodeError:
                 continue
-            if r.get("eval_version") in (2, EVAL_VERSION):
+            version = r.get("eval_version")
+            if (isinstance(version, (int, float))
+                    and not isinstance(version, bool)
+                    and int(version) >= 2):
                 rows.append(r)
     return rows
 

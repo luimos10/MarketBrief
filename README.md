@@ -269,7 +269,7 @@ Tiempo total típico: **10-15s en cold cache, <1s en warm cache.**
 MarketBrief/
 ├── brief.py                       # Orquestador principal (CLI entry)
 ├── config.py                      # Variables, símbolos, paths, timezone
-├── evaluate_calls.py              # CLI del evaluador (decisión + niveles + R; EVAL_VERSION=9)
+├── evaluate_calls.py              # CLI del evaluador (decisión + niveles + R; EVAL_VERSION=10)
 ├── prompt_template.txt            # Template legacy v1 (A/B)
 ├── prompt_template_v2.txt         # Template legacy v2 (A/B, deprecado)
 ├── Prompt Maestro — Daily Market Intelligence & Trading Opportunities.md  # Default v2.0
@@ -536,7 +536,7 @@ Cada brief genera una entrada en `output/calls.jsonl` con:
 - `synthetic` (si el JSON fue sintetizado por el fallback)
 - `evaluated` (lo marca el evaluador; `false` hasta entonces)
 
-### Evaluador v9 (`evaluate_calls.py` + `modules/evaluator.py`; `EVAL_VERSION = 9`)
+### Evaluador v10 (`evaluate_calls.py` + `modules/evaluator.py`; `EVAL_VERSION = 10`)
 
 Mide la **decisión operativa** (`LONG`/`SHORT`) al cierre de un horizonte fijo
 (`call_ts + horizon`), no el movimiento "alguna vez después". El sesgo
@@ -616,6 +616,18 @@ Mide la **decisión operativa** (`LONG`/`SHORT`) al cierre de un horizonte fijo
   (`modules/validation.py:levels_valid`) para `decision_engine` y el evaluador
   (mismos criterios `entry>0`, `stop>0`, `tp2 > tp1` estricto, también en
   SHORT).
+- **Calibración y `probability` (v10, vigente desde 2026-12-30):**
+  - `probability` se normaliza al contrato 0–100 (`probability_pct` +
+    `probability_status`). En v2 un valor `0 < p <= 1` es ambiguo y se descarta
+    (`probability=None`, `ambiguous_fraction`); solo en legacy v1 se interpreta
+    como fracción (`×100`, `legacy_fraction_rescaled` y corrección registrada).
+    Valores fuera de 0–100 o inválidos → `None`.
+  - `calibration.actual` se calcula sobre exactamente las mismas `n` filas que
+    entraron en `probability`/Brier (con `n_hits`/`n_misses`), no sobre todo
+    `overall`. El feedback al prompt usa también ese mismo subconjunto.
+  - `decision_engine` conserva el `confidence` original del LLM (clamp 0–100);
+    `setup_score` sigue mandando en `signal_quality`; solo se rellena
+    `confidence` con `setup_score` si faltaba.
 - **Cierre a horizonte (v4, vigente desde 2026-12-30):** si la posición se
   llenó y no tocó stop ni TP, al completarse la ventana se cierra a mercado al
   `close` de la última vela: `outcome="none"`, `exit_reason="horizon_close"`,
@@ -727,8 +739,9 @@ POR ACTIVO / POR PROMPT VERSION / POR SESIÓN / POR EVAL VERSION
 ### Calibración
 
 `perf.json` incluye `calibration`: la `probability` media declarada por el LLM
-vs el `actual` (hit rate real) y el Brier score. Una `probability` alta con
-`actual` bajo indica sobreconfianza.
+(0–100 normalizado) vs el `actual` (hit rate real **en el mismo subconjunto**
+de filas que declararon probability, con `n_hits`/`n_misses`) y el Brier score.
+Una `probability` alta con `actual` bajo indica sobreconfianza.
 
 ### Features por call (aprendizaje)
 
@@ -1009,6 +1022,7 @@ Remove-Item -Recurse -Force .\.cache
 | Hecho | Fase 16 (medición): evaluador v7 — orden intravela conservador (stop primero; sin TP1 en la vela de fill) y TP2 solo informativo fuera de la contabilidad |
 | Hecho | Fase 17 (medición): evaluador v8 — resolución intravela 15m con fallback 1h/1d, `bar_interval` por fila y ejecución/R desglosados por resolución (`execution.by_bar_interval`) |
 | Hecho | Fase 18 (medición): evaluador v9 — `infer_direction` no inventa trades con texto libre (solo `decision` accionable; inferencia por entry/stop solo en legacy explícito) y `levels_valid` único compartido con `decision_engine` (`modules/validation.py`) |
+| Hecho | Fase 19 (medición): evaluador v10 — calibración sobre el mismo subconjunto `n` que declaró `probability`; contrato `probability` 0–100 (fracción solo legacy) y `confidence` original conservada en `decision_engine` |
 | Pendiente | Alertas intradía (re-runs cada 30 min con bias score delta > threshold) |
 | Pendiente | Análisis de cohortes por modelo IA (hit rate por proveedor/modelo en el dashboard) |
 
@@ -1034,8 +1048,11 @@ Remove-Item -Recurse -Force .\.cache
   resolución). Si historia y snapshot mezclan spot/perp se marca
   `basis_warning` y se excluye el R de niveles. yfinance puede limitar el
   intradía en rangos muy antiguos (`--horizon` acota la ventana).
-- La calibración del dashboard usa la `probability` declarada por el LLM; si el
-  modelo no la emite, no se calcula (ya no usa `confidence`).
+- La calibración del dashboard usa la `probability` declarada por el LLM
+  (contrato 0–100; `0<p<=1` solo se acepta como fracción en legacy v1, en v2 se
+  descarta por ambigua) y calcula `actual` sobre el mismo subconjunto de filas
+  que la declararon; si el modelo no la emite, no se calcula (no usa
+  `confidence`).
 - El conversor Markdown→HTML es propio (sin dependencias). Soporta lo esencial
   (headers, bold, italic, listas, tablas, code blocks, blockquotes). Cualquier
   HTML crudo que emita la IA se **escapa** (se muestra literal): solo el

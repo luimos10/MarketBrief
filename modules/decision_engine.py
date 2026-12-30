@@ -22,7 +22,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 
 from modules.logbook import quality_from_score, setup_quality_label
-from modules.validation import levels_valid
+from modules.validation import levels_valid, normalize_probability
 
 MAIN_ASSETS = ("BTC", "SP500", "NASDAQ", "GOLD", "OIL")
 RR_TOL = 0.05
@@ -75,13 +75,9 @@ def _rr(entry: float, stop: float, tp: float | None) -> float | None:
     return abs(tp - entry) / risk
 
 
-def _prob_fraction(v) -> float | None:
-    p = _f(v)
-    if p is None:
-        return None
-    if p > 1:
-        p /= 100.0
-    return min(max(p, 0.0), 1.0)
+def _prob_fraction(v, *, legacy: bool = False) -> float | None:
+    pct, _ = normalize_probability(v, legacy=legacy)
+    return None if pct is None else pct / 100.0
 
 
 def _ev_r(p: float | None, rr: float | None) -> float | None:
@@ -91,7 +87,8 @@ def _ev_r(p: float | None, rr: float | None) -> float | None:
 
 
 def _fix_levels(d: dict, direction: str, label: str,
-                corrections: list[str]) -> None:
+                corrections: list[str],
+                legacy_probability: bool = False) -> None:
     """Recalcula rr/ev_r de un bloque con entry/stop/tp1/tp2 (o sl)."""
     entry = _f(d.get("entry"))
     entry_low = _f(d.get("entry_low"))
@@ -128,7 +125,20 @@ def _fix_levels(d: dict, direction: str, label: str,
                 f"{label}: rr {declared} → {round(rr_eff, 2)} "
                 f"(calculado de entry/stop/tp)")
         d["rr"] = round(rr_eff, 2)
-    p = _prob_fraction(d.get("probability"))
+    raw_p = d.get("probability")
+    pct, prob_status = normalize_probability(
+        raw_p, legacy=legacy_probability)
+    if prob_status == "legacy_fraction_rescaled":
+        corrections.append(
+            f"{label}: probability {raw_p} → {pct} ({prob_status}; "
+            f"fracción legacy rescalada a 0-100)")
+        d["probability"] = pct
+    elif prob_status in ("ambiguous_fraction", "out_of_range", "invalid"):
+        if raw_p is not None:
+            corrections.append(
+                f"{label}: probability {raw_p} → null ({prob_status})")
+        d["probability"] = None
+    p = None if pct is None else pct / 100.0
     d["ev_r"] = _ev_r(p, d["rr"])
 
 
@@ -205,6 +215,8 @@ def apply_decision_engine(structured: dict | None, ai_label: str | None = None,
         report["model"] = ai_label
     if prompt_version:
         report["prompt_version"] = prompt_version
+    pv_text = str(report.get("prompt_version") or "").strip().lower()
+    legacy_probability = pv_text.startswith("v1")
 
     # ── assets: decisión canónica + rr/ev_r deterministas ──
     for name, d in assets.items():
@@ -221,21 +233,23 @@ def apply_decision_engine(structured: dict | None, ai_label: str | None = None,
                 f"{name}: decision {dec} → NO TRADE (data_available=false)")
             dec = "NO TRADE"
             d["decision"] = dec
-        _fix_levels(d, dec or "", name, corrections)
+        _fix_levels(d, dec or "", name, corrections,
+                    legacy_probability=legacy_probability)
 
-        # Calidad: setup_score y confidence son la misma escala 0-100.
+        # Calidad: setup_score manda en la etiqueta; confidence es una escala
+        # 0-100 propia del LLM y se conserva si viene (solo se rellena si falta).
         score = _f(d.get("setup_score"))
+        declared_conf = _f(d.get("confidence"))
         if score is None:
-            score = _f(d.get("confidence"))
+            score = declared_conf
         if score is not None:
             score = round(min(max(score, 0.0), 100.0), 1)
             d["setup_score"] = score
-            declared_conf = _f(d.get("confidence"))
-            if declared_conf is None or abs(declared_conf - score) > 0.5:
-                if declared_conf is not None:
-                    corrections.append(
-                        f"{name}: confidence {declared_conf} → {score} "
-                        f"(= setup_score)")
+            if declared_conf is not None:
+                declared_conf = round(
+                    min(max(declared_conf, 0.0), 100.0), 1)
+                d["confidence"] = declared_conf
+            else:
                 d["confidence"] = score
             expected = quality_from_score(score)
             if d.get("signal_quality") != expected:
@@ -341,7 +355,11 @@ def apply_decision_engine(structured: dict | None, ai_label: str | None = None,
                 "direction": dec,
                 "quality": setup_quality_label(score),
                 "setup_score": round(score, 1),
-                "confidence": round(score, 1),
+                "confidence": (
+                    round(_f(d.get("confidence")), 1)
+                    if _f(d.get("confidence")) is not None
+                    else round(score, 1)
+                ),
                 "entry": d.get("entry"),
                 "entry_low": d.get("entry_low"),
                 "entry_high": d.get("entry_high"),
@@ -361,7 +379,8 @@ def apply_decision_engine(structured: dict | None, ai_label: str | None = None,
                 f"best_setup vacío → {name} {dec} (mejor setup activo)")
 
     _fix_levels(best, normalize_decision(best.get("direction")) or "",
-                "best_setup", corrections)
+                "best_setup", corrections,
+                legacy_probability=legacy_probability)
     # Calidad coherente con el score /100 (Alta/Media/Baja).
     score = _f(best.get("setup_score"))
     if score is None:
