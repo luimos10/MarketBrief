@@ -555,6 +555,11 @@ Mide la **decisión operativa** (`LONG`/`SHORT`) al cierre de un horizonte fijo
 - Guard de anomalías: un movimiento imposible para el activo (p.ej. mezclar
   `^IRX` con `2YY=F`) se marca como `movimiento anómalo` y no se puntúa.
 - Calibración sólo con `probability` declarada (Brier); `confidence` no se usa.
+- **Versiones separadas (`eval_version`):** `perf.json` y el feedback al prompt
+  usan solo la versión actual del evaluador (`EVAL_VERSION`); los históricos v2
+  y v3 conviven en `eval_results.jsonl` y `calls.jsonl` sin pisarse (el merge y
+  el write-back usan la versión como parte de la clave). `perf.json` incluye
+  además `aggregated.by_eval_version` con el desglose separado de cada versión.
 - Salidas: reporte en consola, `output/perf.json`, `output/eval_results.jsonl`
   y, con `--write`, el write-back a `calls.jsonl`.
 
@@ -579,19 +584,25 @@ Mide la **decisión operativa** (`LONG`/`SHORT`) al cierre de un horizonte fijo
 
 # Filtrar por sesión (tokio|londres|ny)
 .\venv\Scripts\python.exe evaluate_calls.py --sessions ny
+
+# Comparativo lado a lado por eval_version (solo lectura; no modifica históricos)
+# Escribe comparison.json y perf_v<N>.json en --output-dir (default: output/compare)
+.\venv\Scripts\python.exe evaluate_calls.py --compare
+.\venv\Scripts\python.exe evaluate_calls.py --compare --output-dir .\tmp\compare
 ```
 
 Output (consola):
 
 ```
 RESULTADO ACUMULADO (decisión operativa al cierre del horizonte)
+  eval_version activa: 3 (N filas; disponibles: {'2': X, '3': Y})
   Total: hit=  6 miss= 12 skip= 26  →  33.3%
   Calibración: 56.7% declarada vs 33.3% real · Brier=0.255 (n=3)
   Sesgo (informativo): hit= 10 miss= 32 skip=  2  →  23.8%
   Ejecución: tp1=1 tp2=0 stop=2 no_fill=10 pending=0 none=3
   R medio: -0.511 (n=3, suma=-1.53)
 
-POR ACTIVO / POR PROMPT VERSION / POR SESIÓN
+POR ACTIVO / POR PROMPT VERSION / POR SESIÓN / POR EVAL VERSION
   ...
 ```
 

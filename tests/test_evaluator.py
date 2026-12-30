@@ -1,7 +1,14 @@
+import json
 from datetime import datetime, timezone
 
-from modules.evaluator import (ASSET_EVAL_CONFIG, build_perf_payload,
-                               evaluate_asset_call)
+from modules.evaluator import (
+    ASSET_EVAL_CONFIG,
+    EVAL_VERSION,
+    build_perf_payload,
+    evaluate_asset_call,
+    merge_eval_results,
+    write_back_calls,
+)
 
 
 def _bar(close, high, low):
@@ -108,6 +115,7 @@ def test_activos_extendidos_configurados():
 
 def _row(**kw):
     base = {"asset": "SP500", "hit": True, "bias_hit": True,
+            "eval_version": EVAL_VERSION,
             "prompt_version": "v1.4", "session": "ny", "decision": "LONG",
             "outcome": "tp1", "r_realized": 1.0,
             "probability_declared": 60, "confidence_declared": 70,
@@ -161,3 +169,76 @@ def test_perf_buckets_setup_score():
     assert p["85-100 (A+)"]["hit"] == 1
     assert p["75-84 (A)"]["miss"] == 1
     assert p["70-74 (B)"]["hit"] == 1
+
+
+def test_merge_eval_results_conserva_versiones_del_mismo_call():
+    old_v2 = _row(eval_version=2, call_id="call-1", asset="BTC", hit=False)
+    new_v = _row(eval_version=EVAL_VERSION, call_id="call-1", asset="BTC",
+                 hit=True)
+    merged = merge_eval_results([old_v2], [new_v])
+
+    assert len(merged) == 2
+    assert {(r["eval_version"], r["hit"]) for r in merged} == {
+        (2, False), (EVAL_VERSION, True)
+    }
+
+    # Dentro de la misma versión, la fila nueva reemplaza a la anterior.
+    new_vb = _row(eval_version=EVAL_VERSION, call_id="call-1", asset="BTC",
+                  hit=False)
+    merged2 = merge_eval_results(merged, [new_vb])
+    assert len(merged2) == 2
+    current_rows = [r for r in merged2 if r["eval_version"] == EVAL_VERSION]
+    assert len(current_rows) == 1 and current_rows[0]["hit"] is False
+
+
+def test_build_perf_payload_filtra_eval_version_actual_y_desglosa():
+    cur = str(EVAL_VERSION)
+    rows = [
+        _row(eval_version=2, call_id="call-1", asset="BTC", hit=True),
+        _row(eval_version=EVAL_VERSION, call_id="call-1", asset="BTC",
+             hit=False),
+        _row(eval_version=EVAL_VERSION, call_id="call-2", asset="BTC",
+             hit=True),
+    ]
+
+    payload = build_perf_payload(rows)
+    agg = payload["aggregated"]
+    assert payload["eval_version"] == EVAL_VERSION
+    assert payload["row_count"] == 2
+    assert payload["available_eval_versions"] == {"2": 1, cur: 2}
+    assert agg["overall"]["hit"] == 1
+    assert agg["overall"]["miss"] == 1
+    assert agg["overall"]["hit_rate"] == 50.0
+
+    by_ev = agg["by_eval_version"]
+    assert by_ev["2"]["rows"] == 1
+    assert by_ev["2"]["overall"]["hit"] == 1
+    assert by_ev["2"]["overall"]["miss"] == 0
+    assert by_ev[cur]["rows"] == 2
+    assert by_ev[cur]["overall"]["hit"] == 1
+    assert by_ev[cur]["overall"]["miss"] == 1
+
+    # Se puede pedir explícitamente la versión vieja sin mezclarla.
+    payload_v2 = build_perf_payload(rows, eval_version=2)
+    assert payload_v2["aggregated"]["overall"]["hit"] == 1
+    assert payload_v2["aggregated"]["overall"]["miss"] == 0
+
+
+def test_write_back_calls_conserva_eval_de_otra_version(tmp_path):
+    path = tmp_path / "calls.jsonl"
+    entry = {
+        "call_id": "call-1",
+        "timestamp": "2026-12-01T00:00:00Z",
+        "evaluated": True,
+        "eval": [{"asset": "BTC", "eval_version": 2, "hit": True}],
+    }
+    path.write_text(json.dumps(entry) + "\n", encoding="utf-8")
+    new_rows = [{"call_id": "call-1", "asset": "BTC",
+                 "eval_version": EVAL_VERSION, "hit": False}]
+
+    write_back_calls(str(path), [entry], new_rows)
+
+    out = json.loads(path.read_text(encoding="utf-8").strip())
+    versions = sorted(r["eval_version"] for r in out["eval"])
+    assert versions == [2, EVAL_VERSION]
+    assert out["evaluated"] is True

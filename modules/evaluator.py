@@ -709,12 +709,12 @@ def _bucket_setup_score(value) -> str:
     return "<70 (descartar)"
 
 
-def build_perf_payload(results: list[dict], by_version: bool = True) -> dict:
-    """Convierte registros de eval en el payload agregado del dashboard HTML."""
+def _aggregate_perf_rows(results: list[dict], by_version: bool = True) -> dict:
+    """Agrega filas de evaluación ya filtradas (por eval_version)."""
     overall = _empty_stats()
     bias_overall = _empty_stats()
     by_asset = defaultdict(_empty_stats)
-    by_version = defaultdict(_empty_stats)
+    by_prompt_version = defaultdict(_empty_stats)
     by_session = defaultdict(_empty_stats)
     by_decision = defaultdict(_empty_stats)
     by_probability = defaultdict(_empty_stats)
@@ -744,7 +744,7 @@ def build_perf_payload(results: list[dict], by_version: bool = True) -> dict:
         _add(overall, r.get("hit"))
         _add(bias_overall, r.get("bias_hit"))
         _add(by_asset[asset], r.get("hit"))
-        _add(by_version[version], r.get("hit"))
+        _add(by_prompt_version[version], r.get("hit"))
         _add(by_session[session], r.get("hit"))
         _add(by_decision[decision], r.get("hit"))
         _add(by_probability[_bucket_probability(
@@ -807,23 +807,74 @@ def build_perf_payload(results: list[dict], by_version: bool = True) -> dict:
         return {k: {**v, "hit_rate": _rate(v)} for k, v in source.items()}
 
     return {
+        "overall": overall,
+        "bias": bias_overall,
+        "by_asset": asset_payload,
+        "by_version": _buckets(by_prompt_version) if by_version else {},
+        "by_session": _buckets(by_session),
+        "by_decision": _buckets(by_decision),
+        "by_probability": _buckets(by_probability),
+        "by_confidence": _buckets(by_confidence),
+        "by_quality": _buckets(by_quality),
+        "by_setup_score": _buckets(by_setup_score),
+        "by_risk_atr": _buckets(by_risk_atr),
+        "by_bias": _buckets(by_bias),
+        "execution": execution,
+    }
+
+
+def _eval_version_counts(results: list[dict]) -> dict[str, int]:
+    counts = defaultdict(int)
+    for r in results:
+        if isinstance(r, dict) and r.get("eval_version") is not None:
+            counts[str(r.get("eval_version"))] += 1
+    return dict(sorted(counts.items()))
+
+
+def build_perf_payload(results: list[dict], by_version: bool = True,
+                       eval_version: int | None = EVAL_VERSION) -> dict:
+    """Convierte registros de eval en el payload agregado del dashboard.
+
+    Filtra explícitamente por `eval_version` (default: versión actual del
+    evaluador) para no mezclar métricas de reglas distintas. `by_eval_version`
+    incluye el desglose separado de cada versión presente en `results`.
+    """
+    all_rows = [r for r in results if isinstance(r, dict)]
+    if eval_version is None:
+        selected_rows = all_rows
+    else:
+        selected_rows = [
+            r for r in all_rows if r.get("eval_version") == eval_version
+        ]
+
+    aggregated = _aggregate_perf_rows(selected_rows, by_version=by_version)
+
+    versions = sorted({
+        r.get("eval_version") for r in all_rows
+        if r.get("eval_version") is not None
+    })
+    breakdown = {}
+    for version in versions:
+        version_rows = [
+            r for r in all_rows if r.get("eval_version") == version
+        ]
+        version_agg = _aggregate_perf_rows(
+            version_rows, by_version=by_version)
+        breakdown[str(version)] = {
+            "rows": len(version_rows),
+            "overall": version_agg["overall"],
+            "bias": version_agg["bias"],
+            "execution": version_agg["execution"],
+        }
+    aggregated["by_eval_version"] = breakdown
+
+    return {
         "schema_version": EVAL_VERSION,
+        "eval_version": eval_version,
+        "row_count": len(selected_rows),
+        "available_eval_versions": _eval_version_counts(all_rows),
         "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "aggregated": {
-            "overall": overall,
-            "bias": bias_overall,
-            "by_asset": asset_payload,
-            "by_version": _buckets(by_version) if by_version else {},
-            "by_session": _buckets(by_session),
-            "by_decision": _buckets(by_decision),
-            "by_probability": _buckets(by_probability),
-            "by_confidence": _buckets(by_confidence),
-            "by_quality": _buckets(by_quality),
-            "by_setup_score": _buckets(by_setup_score),
-            "by_risk_atr": _buckets(by_risk_atr),
-            "by_bias": _buckets(by_bias),
-            "execution": execution,
-        },
+        "aggregated": aggregated,
     }
 
 
@@ -847,8 +898,24 @@ def _atomic_write(path: str, content: str) -> None:
         raise
 
 
+def _merge_eval_rows_for_entry(existing_rows: list[dict] | None,
+                               new_rows: list[dict]) -> list[dict]:
+    """Conserva filas de otras `eval_version` y reemplaza las de `new_rows`."""
+    new = [r for r in new_rows if isinstance(r, dict)]
+    new_versions = {r.get("eval_version") for r in new}
+    preserved = [
+        r for r in (existing_rows or [])
+        if isinstance(r, dict) and r.get("eval_version") not in new_versions
+    ]
+    return preserved + new
+
+
 def write_back_calls(path: str, entries: list[dict], results: list[dict]) -> None:
-    """Actualiza `evaluated` y `eval` en calls.jsonl (escritura atómica)."""
+    """Actualiza `evaluated` y `eval` en calls.jsonl (escritura atómica).
+
+    Conserva en `eval[]` las filas de otras `eval_version`; solo reemplaza las
+    de las versiones presentes en `results`.
+    """
     by_key = defaultdict(list)
     for r in results:
         key = r.get("call_id") or r.get("timestamp")
@@ -859,7 +926,8 @@ def write_back_calls(path: str, entries: list[dict], results: list[dict]) -> Non
         key = e.get("call_id") or e.get("timestamp")
         if key in by_key:
             e["evaluated"] = True
-            e["eval"] = by_key[key]
+            e["eval"] = _merge_eval_rows_for_entry(
+                e.get("eval"), by_key[key])
         lines_out.append(json.dumps(e, default=str, ensure_ascii=False))
 
     _atomic_write(path, "\n".join(lines_out) + "\n")
@@ -868,8 +936,8 @@ def write_back_calls(path: str, entries: list[dict], results: list[dict]) -> Non
 def load_eval_results(path: str) -> list[dict]:
     """Carga filas v2/v3 (las v1 tenían el bug de horizonte).
 
-    Se conservan las v2 para no perder el histórico al migrar a v3; el
-    dashboard las separa por `prompt_version`.
+    Se conservan las v2 y v3 para no perder el histórico; cada consumidor debe
+    separar/filtrar por `eval_version` (ver `build_perf_payload`).
     """
     if not os.path.exists(path):
         return []
@@ -889,12 +957,23 @@ def load_eval_results(path: str) -> list[dict]:
 
 
 def merge_eval_results(existing: list[dict], new: list[dict]) -> list[dict]:
-    """Reemplaza por (call_id|timestamp, asset) y conserva el resto."""
+    """Fusiona por (call_id|timestamp, asset, eval_version) sin pisar versiones."""
     merged = {}
     for r in existing + new:
-        key = (r.get("call_id") or r.get("timestamp"), r.get("asset"))
+        key = (
+            r.get("call_id") or r.get("timestamp"),
+            r.get("asset"),
+            r.get("eval_version"),
+        )
         merged[key] = r
-    return sorted(merged.values(), key=lambda r: (r.get("timestamp") or "", r.get("asset") or ""))
+    return sorted(
+        merged.values(),
+        key=lambda r: (
+            r.get("timestamp") or "",
+            r.get("asset") or "",
+            r.get("eval_version") or 0,
+        ),
+    )
 
 
 def write_eval_results(path: str, rows: list[dict]) -> None:

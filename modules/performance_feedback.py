@@ -18,6 +18,8 @@ import os
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 
+from modules.evaluator import EVAL_VERSION
+
 MAX_BLOCK_CHARS = 2200
 
 
@@ -33,8 +35,9 @@ def _parse_ts(value) -> datetime | None:
         return None
 
 
-def load_results(output_dir: str) -> list[dict]:
-    """Lee las filas de eval v2/v3 de eval_results.jsonl."""
+def load_results(output_dir: str,
+                 eval_version: int = EVAL_VERSION) -> list[dict]:
+    """Lee de eval_results.jsonl solo las filas de `eval_version` (default: actual)."""
     path = os.path.join(output_dir, "eval_results.jsonl")
     rows = []
     try:
@@ -47,7 +50,7 @@ def load_results(output_dir: str) -> list[dict]:
                     r = json.loads(line)
                 except json.JSONDecodeError:
                     continue
-                if isinstance(r, dict) and r.get("eval_version") in (2, 3):
+                if isinstance(r, dict) and r.get("eval_version") == eval_version:
                     rows.append(r)
     except FileNotFoundError:
         return []

@@ -2,6 +2,7 @@
 venv/
 .cache/
 output/*.html
+output/compare/
 logs/
 __pycache__/
 *.pyc
