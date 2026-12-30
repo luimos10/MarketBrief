@@ -253,8 +253,13 @@ Tiempo total típico: **10-15s en cold cache, <1s en warm cache.**
    - Genera HTML (parser propio sin dependencias) e **inyecta el dashboard**:
      tarjetas de sesgo por activo (orden por tier P/M/W) + gráfico Chart.js +
      tabla de **rendimiento histórico** leída de `output/perf.json`.
-   - Envía documento HTML por Telegram si corresponde.
+   - Envía documento HTML por Telegram si corresponde; el navegador solo se
+     abre en modo `html`/`both` con `open_browser=True` (nunca en Telegram).
    - Guarda siempre Markdown como respaldo timestamped.
+   - Si falla el canal de entrega solicitado o el registro del logbook,
+     `brief.py` termina con código distinto de 0 (código 2 entrega, 3 logbook)
+     para que GitHub Actions marque el run como fallido y dispare el aviso
+     `if: failure()`. Un fallo del logbook no bloquea la entrega del brief.
 
 ---
 
@@ -744,7 +749,8 @@ Body:    {"ref":"main"}
 
 El workflow ya no tiene `schedule:` ni guard: solo `workflow_dispatch`, así que
 cada disparo genera y entrega un brief. Si algo falla (Gemini 503 persistente,
-geobloqueo, etc.), un step `if: failure()` avisa por Telegram con el enlace al
+geobloqueo, fallo de entrega o de logbook — estos dos últimos devuelven exit
+code distinto de 0), un step `if: failure()` avisa por Telegram con el enlace al
 run. También puedes dispararlo a mano desde la pestaña **Actions** de GitHub.
 
 ### Secrets
