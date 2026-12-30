@@ -157,6 +157,8 @@ Entrada: `_ohlcv_to_df(ohlcv)` convierte lista ccxt/dicts/DataFrame a columnas `
 
 ---
 
+**Estudio de umbrales (solo lectura):** `scripts/eval_threshold_study.py` estudia en walk-forward si conviene cambiar el umbral fijo (`band = threshold + cost`) por `k * f_atr14_pct + cost`. Filtra filas `unit="pct"` con `direction`, `move_raw`/`move_pct`, `f_atr14_pct`, `band` y `timestamp`; agrupa por mes UTC; para evaluar el mes `M` elige `k` (rejilla prefijada `0.5, 0.75, 1.0, 1.25, 1.5`) solo con filas de meses `M' < M` con al menos `min_train_rows=30` filas, y evalúa fijo vs ATR en el mismo conjunto OOS; reporta `n`, `win_rate`, `win_ci95`, `monthly` y `stability_by_month`. No modifica `output/` ni umbrales de producción.
+
 ## 7. Feedback al prompt (`modules/performance_feedback.py`, `modules/prompt_builder.py:647-665`)
 
 | Cálculo | Archivo:línea | Fórmula exacta | Unidades | Ventana / filtro | Si falta dato | Notas |
