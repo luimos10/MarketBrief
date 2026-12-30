@@ -57,9 +57,11 @@ logger = logging.getLogger("MarketBrief")
 # original sin sobrescribir en decision_engine.
 EVAL_VERSION = 10
 
-# Estadística agregada (Wilson 95 %, muestra mínima y líneas base). No cambia
-# las fórmulas por fila, por eso no sube EVAL_VERSION.
-STATS_VERSION = 1
+# Estadística agregada (Wilson 95 %, muestra mínima, líneas base y muestra no
+# solapada por activo). No cambia las fórmulas por fila, por eso no sube
+# EVAL_VERSION.
+# v2 (2026-12-30): añade estimación no solapada (greedy por activo) con n_eff.
+STATS_VERSION = 2
 WILSON_Z = 1.959963984540054  # z para IC 95 %
 MIN_SAMPLE_N = 30
 
@@ -1246,6 +1248,67 @@ def _direction_block(rows: list[dict],
     return stats
 
 
+def _row_ts_utc(r: dict) -> datetime | None:
+    value = r.get("timestamp")
+    if not value:
+        return None
+    try:
+        ts = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        return None
+    if ts.tzinfo is None:
+        ts = ts.replace(tzinfo=timezone.utc)
+    return ts.astimezone(timezone.utc)
+
+
+def _select_non_overlapping_rows(rows: list[dict]) -> list[dict]:
+    """Greedy cronológico para UN activo: ventana [ts, ts+horizon).
+
+    Selecciona una fila si su `timestamp` es >= fin de la última ventana
+    seleccionada (horizonte de la fila, default 24h). Filas sin timestamp
+    válido se excluyen de la muestra no solapada.
+    """
+    indexed = []
+    for idx, r in enumerate(rows):
+        ts = _row_ts_utc(r)
+        if ts is not None:
+            indexed.append((ts, idx, r))
+    indexed.sort(key=lambda item: (item[0], item[1]))
+
+    selected = []
+    last_end = None
+    for ts, _, r in indexed:
+        if last_end is not None and ts < last_end:
+            continue
+        selected.append(r)
+        horizon = _to_float(r.get("horizon_hours")) or 24.0
+        last_end = ts + timedelta(hours=horizon)
+    return selected
+
+
+def _select_non_overlapping_by_asset(rows: list[dict]) -> list[dict]:
+    by_asset = defaultdict(list)
+    for r in rows:
+        by_asset[r.get("asset", "?")].append(r)
+    selected = []
+    for asset_rows in by_asset.values():
+        selected.extend(_select_non_overlapping_rows(asset_rows))
+    return selected
+
+
+def _non_overlap_block(rows: list[dict], prev_map: dict[int, str | None],
+                       rule: str, per_asset: bool = False) -> dict:
+    selected = (
+        _select_non_overlapping_by_asset(rows)
+        if per_asset else _select_non_overlapping_rows(rows)
+    )
+    block = _direction_block(selected, prev_map)
+    block["rule"] = rule
+    block["n_calls"] = len(rows)
+    block["n_eff"] = block["n"]
+    return block
+
+
 def _bucket_probability_pct(pct: float | None) -> str:
     if pct is None:
         return "n/d"
@@ -1429,10 +1492,18 @@ def _aggregate_perf_rows(results: list[dict], by_version: bool = True) -> dict:
             ex["r_mean"] = round(sum(rs) / len(rs), 3) if rs else None
             ex["n_r"] = len(rs)
             stats["execution"] = ex
-        stats["direction_all"] = _direction_block(
+        asset_all = _direction_block(
             asset_direction_all_rows.get(asset, []), prev_map)
-        stats["direction_filled"] = _direction_block(
+        asset_all["non_overlap"] = _non_overlap_block(
+            asset_direction_all_rows.get(asset, []), prev_map,
+            "greedy_no_overlap_by_asset")
+        stats["direction_all"] = asset_all
+        asset_filled = _direction_block(
             asset_direction_filled_rows.get(asset, []), prev_map)
+        asset_filled["non_overlap"] = _non_overlap_block(
+            asset_direction_filled_rows.get(asset, []), prev_map,
+            "greedy_no_overlap_by_asset")
+        stats["direction_filled"] = asset_filled
         asset_payload[asset] = stats
 
     execution["r_sum"] = round(sum(r_values), 2) if r_values else None
@@ -1454,11 +1525,20 @@ def _aggregate_perf_rows(results: list[dict], by_version: bool = True) -> dict:
     def _buckets(source):
         return {k: {**v, "hit_rate": _rate(v)} for k, v in source.items()}
 
+    dir_all = _direction_block(direction_all_rows, prev_map)
+    dir_all["non_overlap"] = _non_overlap_block(
+        direction_all_rows, prev_map,
+        "union_greedy_no_overlap_by_asset", per_asset=True)
+    dir_filled = _direction_block(direction_filled_rows, prev_map)
+    dir_filled["non_overlap"] = _non_overlap_block(
+        direction_filled_rows, prev_map,
+        "union_greedy_no_overlap_by_asset", per_asset=True)
+
     return {
         "overall": overall,
         "bias": bias_overall,
-        "direction_all": _direction_block(direction_all_rows, prev_map),
-        "direction_filled": _direction_block(direction_filled_rows, prev_map),
+        "direction_all": dir_all,
+        "direction_filled": dir_filled,
         "by_asset": asset_payload,
         "by_version": _buckets(by_prompt_version) if by_version else {},
         "by_session": _buckets(by_session),
