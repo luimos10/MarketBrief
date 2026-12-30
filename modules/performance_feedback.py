@@ -81,7 +81,7 @@ def build_feedback_block(output_dir: str, days: int = 14,
         return ""
 
     hit = miss = skip = 0
-    closed = {"tp1": 0, "tp2": 0, "stop": 0}
+    closed = {"tp1": 0, "stop": 0}
     no_fill = none_filled = 0
     r_values = []
     probs = []
@@ -153,7 +153,7 @@ def build_feedback_block(output_dir: str, days: int = 14,
     if closed_n or r_values:
         r_mean = round(sum(r_values) / len(r_values), 2) if r_values else None
         exec_line = (f"- Ejecución de niveles: TP1 {closed['tp1']} · "
-                     f"TP2 {closed['tp2']} · Stop {closed['stop']} · "
+                     f"Stop {closed['stop']} · "
                      f"no-fill {no_fill} · cerrado a horizonte sin tocar "
                      f"niveles {none_filled}")
         if r_mean is not None:

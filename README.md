@@ -269,7 +269,7 @@ Tiempo total típico: **10-15s en cold cache, <1s en warm cache.**
 MarketBrief/
 ├── brief.py                       # Orquestador principal (CLI entry)
 ├── config.py                      # Variables, símbolos, paths, timezone
-├── evaluate_calls.py              # CLI del evaluador (decisión + niveles + R; EVAL_VERSION=6)
+├── evaluate_calls.py              # CLI del evaluador (decisión + niveles + R; EVAL_VERSION=7)
 ├── prompt_template.txt            # Template legacy v1 (A/B)
 ├── prompt_template_v2.txt         # Template legacy v2 (A/B, deprecado)
 ├── Prompt Maestro — Daily Market Intelligence & Trading Opportunities.md  # Default v2.0
@@ -536,7 +536,7 @@ Cada brief genera una entrada en `output/calls.jsonl` con:
 - `synthetic` (si el JSON fue sintetizado por el fallback)
 - `evaluated` (lo marca el evaluador; `false` hasta entonces)
 
-### Evaluador v6 (`evaluate_calls.py` + `modules/evaluator.py`; `EVAL_VERSION = 6`)
+### Evaluador v7 (`evaluate_calls.py` + `modules/evaluator.py`; `EVAL_VERSION = 7`)
 
 Mide la **decisión operativa** (`LONG`/`SHORT`) al cierre de un horizonte fijo
 (`call_ts + horizon`), no el movimiento "alguna vez después". El sesgo
@@ -594,8 +594,12 @@ Mide la **decisión operativa** (`LONG`/`SHORT`) al cierre de un horizonte fijo
 - Ejecución de niveles con fill obligatorio (la vela solapa `entry` o la zona
   `[entry_low, entry_high]`). En cada vela el stop se comprueba antes que el
   TP: si ambos se tocan, gana el stop (criterio conservador). El primer TP
-  alcanzado cierra la posición (sin runner; hoy TP1). Ver
+  alcanzado cierra la posición (sin runner; TP1). Ver
   [`docs/FORMULAS.md`](docs/FORMULAS.md) §6.
+- **Orden intravela conservador (v7, vigente desde 2026-12-30):** en la vela de
+  fill solo se evalúa el stop; TP1 no se evalúa en esa vela porque su toque pudo
+  ser anterior a la entrada. TP1 solo cierra en velas posteriores al fill. TP2
+  es informativo (`rr_calc_tp2`) y no cierra ni cuenta como `outcome`.
 - **Cierre a horizonte (v4, vigente desde 2026-12-30):** si la posición se
   llenó y no tocó stop ni TP, al completarse la ventana se cierra a mercado al
   `close` de la última vela: `outcome="none"`, `exit_reason="horizon_close"`,
@@ -656,7 +660,7 @@ RESULTADO ACUMULADO (decisión operativa al cierre del horizonte)
     filled Azar: ...
   Calibración: 56.7% declarada vs 33.3% real · Brier=0.255 (n=3)
   Sesgo (informativo): hit= 10 miss= 32 skip=  2  →  23.8%
-  Ejecución: tp1=1 tp2=0 stop=2 no_fill=10 pending=0 none=3
+  Ejecución: tp1=1 stop=2 no_fill=10 pending=0 none=3
   R medio: -0.511 (n=3, suma=-1.53)
 
 POR ACTIVO / POR PROMPT VERSION / POR SESIÓN / POR EVAL VERSION
@@ -982,6 +986,7 @@ Remove-Item -Recurse -Force .\.cache
 | Hecho | Fase 13 (medición): evaluador v5 — clasificación direccional win/loss/flat con banda simétrica (`direction_result`, `move_raw`, `band`) y universos `direction_all` / `direction_filled` (hit rate principal sin `no_fill`) |
 | Hecho | Fase 14 (medición): IC Wilson 95 % y aviso `n<30` en métricas direccionales; líneas base (siempre LONG, dirección previa, azar analítico) y panel HTML actualizado con n, intervalo y baselines (`stats_version=1`) |
 | Hecho | Fase 15 (datos/medición): evaluador v6 — ventana exacta sin look-ahead, cobertura mínima cripto, historia de perpetuos Binance→Bybit→OKX→yfinance spot marcada y provenance por fila (`history_source`, `instrument_type`, `basis_warning`; snapshot con `instruments`/`sources`) |
+| Hecho | Fase 16 (medición): evaluador v7 — orden intravela conservador (stop primero; sin TP1 en la vela de fill) y TP2 solo informativo fuera de la contabilidad |
 | Pendiente | Alertas intradía (re-runs cada 30 min con bias score delta > threshold) |
 | Pendiente | Análisis de cohortes por modelo IA (hit rate por proveedor/modelo en el dashboard) |
 
