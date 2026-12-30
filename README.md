@@ -399,7 +399,7 @@ Todas configuradas en `.env`. Las marcadas como `(opcional)` se omiten gracefull
 
 | Variable | Default | Descripción |
 |----------|---------|-------------|
-| `PROMPT_VERSION` | `v2.0` | Tag inyectado en cada brief + logbook |
+| `PROMPT_VERSION` | `v2.0.1` | Tag inyectado en cada brief + logbook |
 | `PROMPT_SCHEMA_VERSION` | `2.0` | Versión del contrato JSON v2.0 |
 
 
@@ -756,11 +756,14 @@ score, `risk_pct`/`risk_atr` (distancia entry→stop en ATR), `tp1_rr` y
 ### Feedback al prompt (loop de calibración)
 
 Antes de generar el brief, `modules/performance_feedback.py` resume el
-rendimiento real reciente (`eval_results.jsonl`) y lo inyecta al final del
-prompt: hit rate por decisión, ejecución de niveles, R medio, calibración y
-reglas obligatorias (p.ej. "el 66% de los niveles nunca se llenó: evita
-entradas que requieren retroceso exacto"). El LLM debe calibrar sus
-`probability` declaradas y no repetir patrones perdedores.
+rendimiento real reciente (`eval_results.jsonl`, solo la `eval_version` activa)
+y lo inyecta al final del prompt: dirección win/loss/flat con `n` e IC95 de
+Wilson, ejecución de niveles, R medio y R por resolución (`bar_interval`), y
+calibración sobre el mismo subconjunto. Las conclusiones son **observaciones
+empíricas, no reglas duras**: solo se emiten con `n >= 30` y evidencia de
+Wilson; las muestras pequeñas se marcan como `MUESTRA INSUFICIENTE` y no se
+convierten en reglas fijas. El prompt pide calibrar `probability` según el
+rango observado, sin techo automático `+10pp` (`PROMPT_VERSION = v2.0.1`).
 
 - `PERF_FEEDBACK_ENABLED=true|false` (default `true`)
 - `PERF_FEEDBACK_DAYS=14` (si hay <50 filas en la ventana usa todo el historial)
@@ -1023,6 +1026,7 @@ Remove-Item -Recurse -Force .\.cache
 | Hecho | Fase 17 (medición): evaluador v8 — resolución intravela 15m con fallback 1h/1d, `bar_interval` por fila y ejecución/R desglosados por resolución (`execution.by_bar_interval`) |
 | Hecho | Fase 18 (medición): evaluador v9 — `infer_direction` no inventa trades con texto libre (solo `decision` accionable; inferencia por entry/stop solo en legacy explícito) y `levels_valid` único compartido con `decision_engine` (`modules/validation.py`) |
 | Hecho | Fase 19 (medición): evaluador v10 — calibración sobre el mismo subconjunto `n` que declaró `probability`; contrato `probability` 0–100 (fracción solo legacy) y `confidence` original conservada en `decision_engine` |
+| Hecho | Fase 20 (medición): feedback al prompt sin reglas obligatorias con muestras pequeñas — observaciones empíricas solo con `n>=30` y evidencia de Wilson; IC95 y n visibles; contrato de `probability` y sin techo fijo `+10pp`; `PROMPT_VERSION = v2.0.1` |
 | Pendiente | Alertas intradía (re-runs cada 30 min con bias score delta > threshold) |
 | Pendiente | Análisis de cohortes por modelo IA (hit rate por proveedor/modelo en el dashboard) |
 

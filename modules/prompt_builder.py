@@ -644,17 +644,20 @@ Español, Markdown limpio."""
         full_prompt += f"""
 
 ═══════════════════════════════════════════════════════════════════════
-## FEEDBACK MEDIDO DEL SISTEMA (datos reales — calibración obligatoria)
+## FEEDBACK MEDIDO DEL SISTEMA (observaciones empíricas; no reglas duras)
 ═══════════════════════════════════════════════════════════════════════
 
 {feedback}
 
 Instrucciones sobre el feedback:
-- Ajusta tus `probability` declaradas a la baja si la calibración muestra
-  sobreconfianza; nunca declares más de +10pp sobre el hit rate real.
-- NO repitas patrones que la medición marca como perdedores (p.ej. stops
-  demasiado ajustados o entradas que requieren fill exacto).
-- Si el edge medido del patrón es negativo, prefiere NO TRADE y dilo."""
+- Las métricas con muestra insuficiente (n<30) o IC95 amplio son evidencia
+  débil: no las conviertas en reglas fijas.
+- Si hay calibración con n>=30 e intervalo de Wilson informado, ajusta tus
+  `probability` de forma coherente con ese rango observado; si no hay muestra
+  suficiente, no asumas una tasa de acierto concreta.
+- Usa las observaciones empíricas con n>=30 como contexto, pero no las apliques
+  como reglas automáticas cuando la muestra sea pequeña o el intervalo amplio.
+- Si no hay evidencia suficiente, prefiere prudencia / NO TRADE y dilo."""
 
     return full_prompt
 
