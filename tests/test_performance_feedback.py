@@ -35,7 +35,7 @@ def _rows(n=60):
     return rows
 
 
-def test_bloque_con_reglas(tmp_path):
+def test_bloque_con_observaciones_empiricas_n_grande(tmp_path):
     path = tmp_path / "eval_results.jsonl"
     with open(path, "w", encoding="utf-8") as f:
         for r in _rows():
@@ -43,11 +43,34 @@ def test_bloque_con_reglas(tmp_path):
 
     block = build_feedback_block(str(tmp_path))
     assert "RENDIMIENTO MEDIDO" in block
-    assert "Decisiones:" in block
+    assert "Dirección (fills):" in block
+    assert "IC95=" in block
     assert "Ejecución de niveles:" in block
-    assert "REGLAS DE CALIBRACIÓN" in block
+    assert "OBSERVACIONES EMPÍRICAS" in block
+    assert "REGLAS DE CALIBRACIÓN" not in block
+    assert "obligatorias" not in block.lower()
     assert "stop" in block
-    assert "SOBRECONFIANZA" in block
+    assert "sobreconfianza" in block.lower()
+
+
+def test_bloque_muestra_pequena_sin_reglas_duras(tmp_path):
+    now = datetime.now(timezone.utc)
+    ts = (now - timedelta(hours=2)).isoformat()
+    rows = [
+        {"eval_version": EVAL_VERSION, "timestamp": ts, "asset": "BTC",
+         "prompt_version": "v2.0", "decision": "LONG", "hit": False,
+         "outcome": "stop", "r_realized": -1.0,
+         "probability_declared": 80}
+        for _ in range(5)
+    ]
+    path = tmp_path / "eval_results.jsonl"
+    path.write_text("\n".join(json.dumps(r) for r in rows) + "\n",
+                    encoding="utf-8")
+
+    block = build_feedback_block(str(tmp_path))
+    assert "MUESTRA INSUFICIENTE" in block
+    assert "OBSERVACIONES EMPÍRICAS" not in block
+    assert "REGLAS DE CALIBRACIÓN" not in block
 
 
 def test_sin_historial_devuelve_vacio(tmp_path):
@@ -73,6 +96,9 @@ def test_inyecta_feedback_en_prompt():
     prompt = build_full_prompt(data, "TEMPLATE", "x.txt", feedback="FB_TEST")
     assert "FB_TEST" in prompt
     assert "FEEDBACK MEDIDO DEL SISTEMA" in prompt
+    assert "observaciones empíricas" in prompt.lower()
+    assert "nunca declares más de +10pp" not in prompt
+    assert "calibración obligatoria" not in prompt.lower()
 
     prompt_sin = build_full_prompt(data, "TEMPLATE", "x.txt")
     assert "FEEDBACK MEDIDO DEL SISTEMA" not in prompt_sin
@@ -82,16 +108,12 @@ def test_feedback_calibracion_usa_mismo_subconjunto(tmp_path):
     now = datetime.now(timezone.utc)
     ts = (now - timedelta(hours=2)).isoformat()
     rows = [
-        # 2 filas con probability y 100 % acierto en ese subconjunto
-        {"eval_version": EVAL_VERSION, "timestamp": ts, "asset": "BTC",
-         "prompt_version": "v2.0", "decision": "LONG", "hit": True,
-         "outcome": "tp1", "r_realized": 1.0,
-         "probability_declared": 60},
-        {"eval_version": EVAL_VERSION, "timestamp": ts, "asset": "BTC",
-         "prompt_version": "v2.0", "decision": "LONG", "hit": True,
-         "outcome": "tp1", "r_realized": 1.0,
-         "probability_declared": 60},
-        # 10 filas sin probability que fallan: cambian global_rate a 2/12
+        # 30 filas con probability y 100 % acierto en ese subconjunto
+        *[{"eval_version": EVAL_VERSION, "timestamp": ts, "asset": "BTC",
+           "prompt_version": "v2.0", "decision": "LONG", "hit": True,
+           "outcome": "tp1", "r_realized": 1.0,
+           "probability_declared": 60} for _ in range(30)],
+        # 10 filas sin probability que fallan: global_rate = 30/40 = 75 %
         *[{"eval_version": EVAL_VERSION, "timestamp": ts, "asset": "BTC",
            "prompt_version": "v2.0", "decision": "LONG", "hit": False,
            "outcome": "stop", "r_realized": -1.0,
@@ -103,6 +125,7 @@ def test_feedback_calibracion_usa_mismo_subconjunto(tmp_path):
 
     block = build_feedback_block(str(tmp_path))
     # El acierto real de calibración es 100 % (subconjunto con probability),
-    # no el global 16.7 %.
+    # no el global 75 %.
     assert "acierto real 100.0% en el mismo subconjunto" in block
-    assert "SOBRECONFIANZA" not in block
+    assert "n=30" in block
+    assert "sobreconfianza" not in block.lower()

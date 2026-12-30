@@ -27,7 +27,7 @@ FINNHUB_API_KEY = os.getenv("FINNHUB_API_KEY", "")
 # ═══════════════════════════════════════════════════════
 # VERSIONADO DEL PROMPT (para tracking de alpha)
 # ═══════════════════════════════════════════════════════
-PROMPT_VERSION = os.getenv("PROMPT_VERSION", "v2.0")
+PROMPT_VERSION = os.getenv("PROMPT_VERSION", "v2.0.1")
 # Versión del contrato JSON que consume logbook/dashboard/evaluator.
 PROMPT_SCHEMA_VERSION = os.getenv("PROMPT_SCHEMA_VERSION", "2.0")
 
