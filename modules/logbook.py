@@ -16,6 +16,7 @@ import re
 import uuid
 from datetime import datetime, timezone
 
+from modules.bias_engine import bias_detail
 from modules.session import session_slug
 
 logger = logging.getLogger("MarketBrief")
@@ -632,8 +633,9 @@ def save_json_sidecar(output_dir: str, structured: dict,
 
 def build_market_snapshot(market_data: dict) -> dict:
     """
-    Extrae un snapshot compacto de precios + bias scores actuales,
-    para usar como ground truth en la evaluación posterior.
+    Extrae un snapshot compacto de precios + bias scores actuales y su
+    detalle trazable (`bias_detail`), para usar como ground truth en la
+    evaluación posterior y en el estudio de sensibilidad V2c.
     """
     snap = {
         "timestamp": market_data.get("timestamp"),
@@ -641,6 +643,7 @@ def build_market_snapshot(market_data: dict) -> dict:
         "instruments": {},
         "sources": {},
         "bias": {},
+        "bias_detail": {},
     }
 
     def _to_float(v):
@@ -670,12 +673,15 @@ def build_market_snapshot(market_data: dict) -> dict:
         if isinstance(vals, dict) and "precio_actual" in vals:
             snap["prices"][name] = _to_float(vals.get("precio_actual"))
 
-    # Bias scores
+    # Bias scores + detalle trazable (componentes, pesos, ADX, faltantes)
     bs = market_data.get("bias_scores", {})
     for category, items in bs.items():
         for asset, b in items.items():
             if isinstance(b, dict) and "score" in b:
                 snap["bias"][asset] = int(b["score"])
+                detail = bias_detail(b)
+                if detail:
+                    snap["bias_detail"][asset] = detail
 
     return snap
 
@@ -709,10 +715,12 @@ _FEATURE_IND_KEYS = (
 
 def build_feature_snapshot(market_data: dict, structured: dict | None) -> dict:
     """Vector compacto por activo para aprendizaje: indicadores pre-calculados
-    al momento del call + geometría de los niveles propuestos.
+    al momento del call + geometría de los niveles propuestos + `bias_detail`
+    trazable (componentes/pesos/faltantes/ADX del motor de bias).
 
-    Se guarda en la entrada del logbook (`features`) y el evaluador lo copia
-    a las filas de resultado para analizar qué condiciones tienen edge.
+    Se guarda en la entrada del logbook (`features`) y el evaluador copia
+    las claves escalares a las filas de resultado para analizar qué
+    condiciones tienen edge.
     """
     ind = market_data.get("indicators") or {}
     ind_crypto = ind.get("crypto") or {}
@@ -747,6 +755,9 @@ def build_feature_snapshot(market_data: dict, structured: dict | None) -> dict:
         if isinstance(b, dict) and "score" in b:
             f["bias_score"] = int(b["score"])
             f["engine_bias_score"] = int(b["score"])
+            detail = bias_detail(b)
+            if detail:
+                f["bias_detail"] = detail
         if d.get("llm_bias") is not None:
             f["llm_bias"] = d.get("llm_bias")
         elif d.get("bias") is not None:

@@ -259,7 +259,10 @@ Tiempo total típico: **10-15s en cold cache, <1s en warm cache.**
    - Agrega una línea a `output/calls.jsonl` con: timestamp, ai_label,
      prompt_version, `indicator_version`, `bias_version`,
      `decision_engine_version`, `versions`, structured, snapshot (precios +
-     bias scores al momento), `synthetic` y `evaluated=false`.
+     bias scores + `bias_detail` al momento), `synthetic` y `evaluated=false`.
+     `bias_detail` también se guarda por activo en `features`: componentes
+     crudos, pesos efectivos y pre-ADX, faltantes/redistribución, ADX y
+     `is_crypto`, para el estudio de sensibilidad de pesos (V2c).
    - **Fallback sintético**: si el LLM no emitió el bloque JSON, se sintetiza
      uno mínimo desde los bias_scores (`build_synthetic_structured`) para que
      el logbook nunca quede vacío (queda marcado `synthetic=true`).
@@ -1091,6 +1094,7 @@ Remove-Item -Recurse -Force .\.cache
 | Hecho | Fase 22 (medición): estudio offline walk-forward de umbrales fijo vs `k*ATR14` (`scripts/eval_threshold_study.py`, solo lectura, sin cambios en producción) |
 | Hecho | Fase 23 (datos/calidad): RSI sin bug de racha pura; indicadores multi-TF solo con velas cerradas (1w/1d/4h/1h/15m); métricas 30d reales y anualización por TF/mercado; L/S y taker Binance ordenados/casteados; fallback de ingesta Bybit→OKX perpetuos; correlación alineada 90d con `n_eff`; CMC `None`; VWAP por sesión; fechas/DST/feriados y sesión fijada al inicio; QC determinista pre-LLM con NO TRADE automático; validación de `price` ±0.5 % vs snapshot; `llm_bias` vs `engine_bias_score` y bandas únicas; versiones de motores en `calls.jsonl` |
 | Hecho | Fase 24 (señal/motor, V2a): coherencia de `decision_engine` — `rr_min_ok` (R:R ≥ 2:1); `aggregate` solo vota activos tier P con datos, niveles válidos, R:R ≥ 2 y score ≥ 70; `scoring.total=null` si falta una dimensión; `best_setup` solo si niveles válidos, R:R ≥ 2, score ≥ 85 y scoring completo/total ≥ 85 (si no, `NO TRADE` y frase fija); `DECISION_ENGINE_VERSION=1.2` |
+| Hecho | Fase 25 (señal/motor, V2c-1): trazabilidad aditiva del bias — `bias_detail` por activo en `snapshot` y `features` con componentes crudos, pesos efectivos y pre-ADX, faltantes/redistribución, ADX e `is_crypto`; sin cambios de fórmula ni prompt (`BIAS_VERSION=1.1`) |
 | Pendiente | Alertas intradía (re-runs cada 30 min con bias score delta > threshold) |
 | Pendiente | Análisis de cohortes por modelo IA (hit rate por proveedor/modelo en el dashboard) |
 

@@ -1,3 +1,4 @@
+from modules.bias_engine import compute_bias
 from modules.logbook import (append_call, build_feature_snapshot,
                              build_market_snapshot, normalize_structured,
                              quality_from_score, setup_quality_label,
@@ -162,3 +163,46 @@ def test_snapshot_registra_instrumento_y_fuente_crypto():
     assert snap["instruments"]["ETHUSDT"] == "spot"
     assert "spot" in snap["sources"]["ETHUSDT"]
     assert snap["prices"]["S&P 500 (ES)"] == 5000.0
+
+
+def test_snapshot_y_features_guardan_bias_detail():
+    ind_crypto = {
+        "ema_alignment": "alcista", "price_vs_ema200_pct": 5.0,
+        "rsi14": 60.0, "macd_state": "alcista expandiendo",
+        "z_score_30d": 0.5, "max_drawdown_30d_pct": -2.0, "adx14": 35.0,
+    }
+    b_crypto = compute_bias(
+        ind_crypto, funding_regime={"percentil_90d": 95}, ls_ratio=2.6,
+        fng={"value": 40}, is_crypto=True)
+    b_trad = compute_bias(
+        dict(ind_crypto, adx14=20.0), fng=None, is_crypto=False)
+    market_data = {
+        "crypto_derivatives": {"BTCUSDT": {"precio": 100.0}},
+        "traditional_markets": {"S&P 500 (ES)": {"precio_actual": 5000.0}},
+        "bias_scores": {
+            "crypto": {"BTCUSDT": b_crypto},
+            "traditional": {"S&P 500 (ES)": b_trad},
+        },
+    }
+    structured = {"assets": {
+        "BTC": {"decision": "WAIT"},
+        "SP500": {"decision": "WAIT"},
+    }}
+    snap = build_market_snapshot(market_data)
+    features = build_feature_snapshot(market_data, structured)
+
+    detail = snap["bias_detail"]["BTCUSDT"]
+    assert detail["score"] == b_crypto["score"]
+    assert detail["is_crypto"] is True
+    assert detail["adx14"] == 35.0
+    assert detail["missing"] == []
+    assert detail["components"] == b_crypto["components_raw"]
+    assert detail["weights"] == b_crypto["weights"]
+    assert detail["weights_pre_adx"] == b_crypto["weights_pre_adx"]
+    assert features["BTC"]["bias_detail"] == detail
+
+    trad = snap["bias_detail"]["S&P 500 (ES)"]
+    assert trad["is_crypto"] is False
+    assert trad["adx14"] == 20.0
+    assert trad["missing"] == ["positioning", "sentiment"]
+    assert features["SP500"]["bias_detail"] == trad

@@ -1,4 +1,4 @@
-from modules.bias_engine import compute_bias
+from modules.bias_engine import bias_detail, compute_bias
 
 
 def _ind(**over):
@@ -62,3 +62,56 @@ def test_score_direccional():
              macd_state="bajista expandiendo", adx14=30),
         fng={"value": 40}, is_crypto=False)
     assert bull["score"] > 0 > bear["score"]
+
+
+def test_detalle_trazable_reproduce_score_y_pesos():
+    b = compute_bias(_ind(adx14=35), funding_regime={"percentil_90d": 95},
+                     ls_ratio=2.6, fng={"value": 40}, is_crypto=True)
+    assert b["is_crypto"] is True
+    assert b["adx14"] == 35.0
+    assert b["missing"] == []
+    assert set(b["components_raw"]) == set(b["components"])
+    recomputed = round(sum(
+        b["weights"][k] * b["components_raw"][k]
+        for k in b["weights"] if k in b["components_raw"]))
+    assert max(-100, min(100, recomputed)) == b["score"]
+    assert sum(b["weights_pre_adx"].values()) == 100
+    assert b["weights"]["trend"] > b["weights_pre_adx"]["trend"]
+
+    detail = bias_detail(b)
+    assert detail["score"] == b["score"]
+    assert detail["components"] == b["components_raw"]
+    assert detail["weights"] == b["weights"]
+    assert detail["weights_pre_adx"] == b["weights_pre_adx"]
+
+
+def test_missing_y_weights_pre_adx_por_tipo_de_activo():
+    b = compute_bias(_ind(adx14=35),
+                     funding_regime={"error": "sin datos"},
+                     ls_ratio=None, fng=None, is_crypto=True)
+    assert b["missing"] == ["sentiment", "positioning"]
+    assert "sentiment" not in b["components_raw"]
+    assert "positioning" not in b["components_raw"]
+    assert sum(b["weights_pre_adx"].values()) == 100
+    assert sum(b["weights"].values()) == 100
+    assert b["weights"]["trend"] > b["weights_pre_adx"]["trend"]
+
+    trad = compute_bias(_ind(), fng={"value": 10}, is_crypto=False)
+    assert trad["missing"] == ["positioning", "sentiment"]
+    assert trad["is_crypto"] is False
+    assert trad["adx14"] == 20.0
+    assert "positioning" not in trad["weights_pre_adx"]
+    assert "sentiment" not in trad["weights_pre_adx"]
+
+
+def test_bias_detail_tolera_dict_legacy():
+    detail = bias_detail({
+        "score": 12, "label": "Neutral",
+        "components": {"trend": 0.5}, "weights": {"trend": 100},
+    })
+    assert detail["score"] == 12
+    assert detail["is_crypto"] is None
+    assert detail["adx14"] is None
+    assert detail["missing"] == []
+    assert detail["components"] == {"trend": 0.5}
+    assert detail["weights_pre_adx"] == {"trend": 100}
