@@ -96,13 +96,32 @@ def _fmt_direction(stats: dict) -> str:
     n = stats.get("n", 0)
     if not n:
         return "n/a (sin evaluables)"
+    ci = stats.get("win_ci95")
+    ci_txt = f" IC95=[{ci[0]}%, {ci[1]}%]" if ci else ""
+    flag = (
+        " · MUESTRA INSUFICIENTE (n<30)"
+        if stats.get("sample_insufficient") else ""
+    )
     return (
-        f"win={stats['win']:3d} loss={stats['loss']:3d} "
-        f"flat={stats['flat']:3d} n={n:3d} | "
+        f"win={stats['win']} loss={stats['loss']} "
+        f"flat={stats['flat']} n={n} | "
         f"win={stats['win_rate']}% loss={stats['loss_rate']}% "
         f"flat={stats['flat_rate']}% "
-        f"(win non-flat={stats['win_rate_non_flat']}%)"
+        f"(win non-flat={stats['win_rate_non_flat']}%){ci_txt}{flag}"
     )
+
+
+def _print_baselines(dir_stats: dict, indent: str = "    ") -> None:
+    baselines = dir_stats.get("baselines") or {}
+    labels = (
+        ("always_long", "Siempre LONG"),
+        ("previous_direction", "Dirección previa"),
+        ("random", "Azar"),
+    )
+    for key, label in labels:
+        st = baselines.get(key)
+        if st is not None:
+            print(f"{indent}{label}: {_fmt_direction(st)}")
 
 
 def _print_compare(report: dict, output_dir: str) -> None:
@@ -302,10 +321,16 @@ def main():
     print(f"  eval_version activa: {payload.get('eval_version')} "
           f"({payload.get('row_count')} filas; "
           f"disponibles: {payload.get('available_eval_versions')})")
+    dir_filled = agg.get("direction_filled", {})
+    dir_all = agg.get("direction_all", {})
     print(f"  Dirección filled (sin no_fill): "
-          f"{_fmt_direction(agg.get('direction_filled', {}))}")
+          f"{_fmt_direction(dir_filled)}")
     print(f"  Dirección todos (incl. no_fill): "
-          f"{_fmt_direction(agg.get('direction_all', {}))}")
+          f"{_fmt_direction(dir_all)}")
+    if dir_filled.get("baselines"):
+        _print_baselines(dir_filled, "    filled ")
+    if dir_all.get("baselines"):
+        _print_baselines(dir_all, "    todos  ")
     if agg["overall"].get("calibration"):
         cal = agg["overall"]["calibration"]
         print(f"  Calibración: {cal['probability']:.1f}% declarada vs "

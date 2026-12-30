@@ -4,7 +4,9 @@ from datetime import datetime, timezone
 from modules.evaluator import (
     ASSET_EVAL_CONFIG,
     EVAL_VERSION,
+    STATS_VERSION,
     _classify_direction,
+    _wilson_ci,
     build_perf_payload,
     evaluate_asset_call,
     merge_eval_results,
@@ -365,3 +367,75 @@ def test_direction_stats_tasas_y_filled():
     assert da["loss_rate"] == 40.0
     assert da["flat_rate"] == 20.0
     assert da["win_rate_non_flat"] == 50.0
+
+
+def test_wilson_ci_casos_a_mano():
+    assert _wilson_ci(5, 10) == [23.7, 76.3]
+    assert _wilson_ci(0, 10) == [0.0, 27.8]
+    assert _wilson_ci(10, 10) == [72.2, 100.0]
+    assert _wilson_ci(0, 0) is None
+
+
+def test_direction_blocks_incluyen_wilson_y_muestra_insuficiente():
+    one = build_perf_payload([_row(direction_result="win", filled=True)])
+    payload = one["aggregated"]["direction_filled"]
+    assert payload["n"] == 1
+    assert payload["win_ci95"] is not None
+    assert payload["sample_insufficient"] is True
+    assert one["stats_version"] == STATS_VERSION
+
+    rows = [_row(direction_result="loss", filled=True) for _ in range(29)]
+    rows.append(_row(direction_result="win", filled=True))
+    payload30 = build_perf_payload(rows)["aggregated"]["direction_filled"]
+    assert payload30["n"] == 30
+    assert payload30["sample_insufficient"] is False
+
+
+def _baseline_row(ts, direction, direction_result, move, filled=True):
+    return _row(
+        timestamp=ts,
+        asset="SP500",
+        direction=direction,
+        decision=direction,
+        direction_result=direction_result,
+        filled=filled,
+        move_raw=move,
+        band=0.45,
+    )
+
+
+def test_baselines_siempre_long_previa_y_azar():
+    rows = [
+        _baseline_row("2026-01-01T00:00:00Z", "LONG", "win", 1.0),
+        _baseline_row("2026-01-01T00:01:00Z", "SHORT", "win", -1.0),
+        _baseline_row("2026-01-01T00:02:00Z", "SHORT", "flat", 0.2),
+    ]
+    filled = build_perf_payload(rows)["aggregated"]["direction_filled"]
+    bl = filled["baselines"]
+
+    always_long = bl["always_long"]
+    assert always_long["win"] == 1
+    assert always_long["loss"] == 1
+    assert always_long["flat"] == 1
+    assert always_long["n"] == 3
+    assert always_long["win_rate"] == 33.3
+    assert always_long["win_ci95"] is not None
+    assert always_long["sample_insufficient"] is True
+
+    prev = bl["previous_direction"]
+    # La primera fila no tiene dirección previa y se excluye.
+    assert prev["n"] == 2
+    assert prev["win"] == 0
+    assert prev["loss"] == 1
+    assert prev["flat"] == 1
+    assert prev["win_rate"] == 0.0
+
+    random = bl["random"]
+    assert random["win"] == 1.0
+    assert random["loss"] == 1.0
+    assert random["flat"] == 1
+    assert random["n"] == 3
+    assert random["win_rate"] == 33.3
+    assert random["loss_rate"] == 33.3
+    assert random["flat_rate"] == 33.3
+    assert random["win_rate_non_flat"] == 50.0

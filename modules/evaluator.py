@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import os
 import tempfile
 from collections import defaultdict
@@ -37,6 +38,12 @@ logger = logging.getLogger("MarketBrief")
 # v5 (2026-12-30): clasificación direccional win/loss/flat con banda simétrica
 # (direction_result) y universos direction_all / direction_filled.
 EVAL_VERSION = 5
+
+# Estadística agregada (Wilson 95 %, muestra mínima y líneas base). No cambia
+# las fórmulas por fila, por eso no sube EVAL_VERSION.
+STATS_VERSION = 1
+WILSON_Z = 1.959963984540054  # z para IC 95 %
+MIN_SAMPLE_N = 30
 
 # Config por activo: ticker de historia, umbral direccional (% relativo) y
 # costo round-trip asumido (% del precio). Los umbrales reflejan la vol
@@ -680,14 +687,10 @@ def _rate(stats: dict) -> float | None:
     return round(stats["hit"] / total * 100, 1) if total else None
 
 
-def _direction_stats(outcomes: list[str]) -> dict:
-    """Cuenta win/loss/flat y tasas sobre n = win + loss + flat."""
-    win = outcomes.count("win")
-    loss = outcomes.count("loss")
-    flat = outcomes.count("flat")
+def _direction_rates(win: float, loss: float, flat: float) -> dict:
     n = win + loss + flat
 
-    def _pct(num: int, den: int) -> float | None:
+    def _pct(num: float, den: float) -> float | None:
         return round(num / den * 100, 1) if den else None
 
     return {
@@ -700,6 +703,35 @@ def _direction_stats(outcomes: list[str]) -> dict:
         "flat_rate": _pct(flat, n),
         "win_rate_non_flat": _pct(win, win + loss),
     }
+
+
+def _direction_stats(outcomes: list[str]) -> dict:
+    """Cuenta win/loss/flat y tasas sobre n = win + loss + flat."""
+    return _direction_rates(
+        outcomes.count("win"),
+        outcomes.count("loss"),
+        outcomes.count("flat"),
+    )
+
+
+def _wilson_ci(wins: float, n: int, z: float = WILSON_Z) -> list[float] | None:
+    """Intervalo de confianza de Wilson al 95 % para una proporción.
+
+    Devuelve [lim_inf, lim_sup] en porcentaje (0-100, round 1) o None si n<=0.
+    `wins` puede ser fraccionario para la línea base analítica del azar.
+    """
+    if n <= 0:
+        return None
+    p = wins / n
+    z2 = z * z
+    denom = 1.0 + z2 / n
+    center = (p + z2 / (2.0 * n)) / denom
+    half = (
+        z * math.sqrt((p * (1.0 - p) + z2 / (4.0 * n)) / n) / denom
+    )
+    lo = max(0.0, center - half)
+    hi = min(1.0, center + half)
+    return [round(lo * 100, 1), round(hi * 100, 1)]
 
 
 def _row_direction_outcome(r: dict) -> str | None:
@@ -723,6 +755,108 @@ def _is_filled_row(r: dict) -> bool:
     if filled is False:
         return False
     return r.get("outcome") in ("tp1", "tp2", "stop", "none")
+
+
+def _row_move_band(r: dict) -> tuple[float, float] | None:
+    """Extrae (move, band) de una fila; v5 usa move_raw/band, legacy aproxima."""
+    move = _to_float(r.get("move_raw"))
+    if move is None:
+        unit = r.get("unit", "pct")
+        move = _to_float(r.get("move_pp" if unit == "pp" else r.get("move_pct")))
+    band = _to_float(r.get("band"))
+    if band is None:
+        threshold = _to_float(r.get("threshold"))
+        cost = _to_float(r.get("cost"))
+        if threshold is not None and cost is not None:
+            band = threshold + cost
+    if move is None or band is None:
+        return None
+    return move, band
+
+
+def _compute_previous_directions(rows: list[dict]) -> dict[int, str | None]:
+    """Mapea id(fila) → dirección accionable del call anterior del mismo activo."""
+    by_asset = defaultdict(list)
+    for idx, r in enumerate(rows):
+        if not isinstance(r, dict):
+            continue
+        asset = r.get("asset", "?")
+        ts = str(r.get("timestamp") or "")
+        by_asset[asset].append((ts, idx, r))
+
+    prev_map: dict[int, str | None] = {}
+    for _, items in by_asset.items():
+        items.sort(key=lambda item: (item[0], item[1]))
+        last_dir = None
+        for _, _, r in items:
+            prev_map[id(r)] = last_dir
+            direction = r.get("direction")
+            if direction not in ("LONG", "SHORT"):
+                direction = normalize_decision(r.get("decision"))
+            if direction in ("LONG", "SHORT"):
+                last_dir = direction
+    return prev_map
+
+
+def _with_ci_and_flag(stats: dict) -> dict:
+    stats["win_ci95"] = _wilson_ci(stats["win"], stats["n"])
+    stats["sample_insufficient"] = stats["n"] < MIN_SAMPLE_N
+    return stats
+
+
+def _build_baselines(rows: list[dict],
+                     prev_map: dict[int, str | None]) -> dict:
+    """Líneas base sobre las mismas filas/ventanas de un universo."""
+    always_long_outcomes: list[str] = []
+    prev_outcomes: list[str] = []
+    n_up = n_down = n_flat = 0
+
+    for r in rows:
+        mb = _row_move_band(r)
+        if mb is None:
+            continue
+        move, band = mb
+        always_long_outcomes.append(
+            _classify_direction("LONG", move, band))
+        if move > band:
+            n_up += 1
+        elif move < -band:
+            n_down += 1
+        else:
+            n_flat += 1
+        prev_dir = prev_map.get(id(r))
+        if prev_dir in ("LONG", "SHORT"):
+            prev_outcomes.append(
+                _classify_direction(prev_dir, move, band))
+
+    always_long = _with_ci_and_flag(_direction_stats(always_long_outcomes))
+    previous_direction = _with_ci_and_flag(_direction_stats(prev_outcomes))
+
+    n_random = n_up + n_down + n_flat
+    win_random = (n_up + n_down) / 2.0
+    random_stats = _direction_rates(win_random, win_random, n_flat)
+    random_stats["win"] = round(random_stats["win"], 2)
+    random_stats["loss"] = round(random_stats["loss"], 2)
+    _with_ci_and_flag(random_stats)
+
+    return {
+        "always_long": always_long,
+        "previous_direction": previous_direction,
+        "random": random_stats,
+    }
+
+
+def _direction_block(rows: list[dict],
+                     prev_map: dict[int, str | None]) -> dict:
+    """Estadística direccional completa (n, Wilson 95 %, muestra y baselines)."""
+    outcomes = []
+    for r in rows:
+        dr = _row_direction_outcome(r)
+        if dr is not None:
+            outcomes.append(dr)
+    stats = _with_ci_and_flag(_direction_stats(outcomes))
+    stats["baselines"] = _build_baselines(rows, prev_map)
+    return stats
 
 
 def _normalize_probability(value) -> float | None:
@@ -825,14 +959,14 @@ def _aggregate_perf_rows(results: list[dict], by_version: bool = True) -> dict:
     r_values = []
     probs = []
     brier_terms = []
-    direction_all_outcomes: list[str] = []
-    direction_filled_outcomes: list[str] = []
-    asset_direction_all = defaultdict(list)
-    asset_direction_filled = defaultdict(list)
+    valid_rows = [r for r in results if isinstance(r, dict)]
+    prev_map = _compute_previous_directions(valid_rows)
+    direction_all_rows: list[dict] = []
+    direction_filled_rows: list[dict] = []
+    asset_direction_all_rows = defaultdict(list)
+    asset_direction_filled_rows = defaultdict(list)
 
-    for r in results:
-        if not isinstance(r, dict):
-            continue
+    for r in valid_rows:
         asset = r.get("asset", "?")
         version = r.get("prompt_version") or "unknown"
         session = r.get("session") or "unknown"
@@ -840,11 +974,11 @@ def _aggregate_perf_rows(results: list[dict], by_version: bool = True) -> dict:
 
         dr = _row_direction_outcome(r)
         if dr is not None:
-            direction_all_outcomes.append(dr)
-            asset_direction_all[asset].append(dr)
+            direction_all_rows.append(r)
+            asset_direction_all_rows[asset].append(r)
             if _is_filled_row(r):
-                direction_filled_outcomes.append(dr)
-                asset_direction_filled[asset].append(dr)
+                direction_filled_rows.append(r)
+                asset_direction_filled_rows[asset].append(r)
 
         _add(overall, r.get("hit"))
         _add(bias_overall, r.get("bias_hit"))
@@ -900,10 +1034,10 @@ def _aggregate_perf_rows(results: list[dict], by_version: bool = True) -> dict:
             ex["r_mean"] = round(sum(rs) / len(rs), 3) if rs else None
             ex["n_r"] = len(rs)
             stats["execution"] = ex
-        stats["direction_all"] = _direction_stats(
-            asset_direction_all.get(asset, []))
-        stats["direction_filled"] = _direction_stats(
-            asset_direction_filled.get(asset, []))
+        stats["direction_all"] = _direction_block(
+            asset_direction_all_rows.get(asset, []), prev_map)
+        stats["direction_filled"] = _direction_block(
+            asset_direction_filled_rows.get(asset, []), prev_map)
         asset_payload[asset] = stats
 
     execution["r_sum"] = round(sum(r_values), 2) if r_values else None
@@ -918,8 +1052,8 @@ def _aggregate_perf_rows(results: list[dict], by_version: bool = True) -> dict:
     return {
         "overall": overall,
         "bias": bias_overall,
-        "direction_all": _direction_stats(direction_all_outcomes),
-        "direction_filled": _direction_stats(direction_filled_outcomes),
+        "direction_all": _direction_block(direction_all_rows, prev_map),
+        "direction_filled": _direction_block(direction_filled_rows, prev_map),
         "by_asset": asset_payload,
         "by_version": _buckets(by_prompt_version) if by_version else {},
         "by_session": _buckets(by_session),
@@ -983,6 +1117,7 @@ def build_perf_payload(results: list[dict], by_version: bool = True,
 
     return {
         "schema_version": EVAL_VERSION,
+        "stats_version": STATS_VERSION,
         "eval_version": eval_version,
         "row_count": len(selected_rows),
         "available_eval_versions": _eval_version_counts(all_rows),
