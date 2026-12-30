@@ -49,8 +49,62 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 LOGBOOK = os.path.join(BASE_DIR, "output", "calls.jsonl")
 PERF_JSON = os.path.join(BASE_DIR, "output", "perf.json")
 EVAL_RESULTS = os.path.join(BASE_DIR, "output", "eval_results.jsonl")
+DEFAULT_COMPARE_DIR = os.path.join(BASE_DIR, "output", "compare")
 
 LEVEL_ASSETS = set(ASSET_EVAL_CONFIG)
+
+
+def compare_eval_versions(results_path: str, output_dir: str) -> dict:
+    """Genera un comparativo por `eval_version` sin modificar los históricos.
+
+    Lee `results_path` (solo lectura) y escribe en `output_dir` archivos
+    nuevos: `perf_v<version>.json` por cada versión y `comparison.json`.
+    """
+    rows = load_eval_results(results_path)
+    versions = sorted({
+        r.get("eval_version") for r in rows
+        if r.get("eval_version") is not None
+    })
+    os.makedirs(output_dir, exist_ok=True)
+    report = {
+        "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "source": results_path,
+        "versions": {},
+    }
+    for version in versions:
+        v_rows = [r for r in rows if r.get("eval_version") == version]
+        payload = build_perf_payload(v_rows, eval_version=version)
+        path = os.path.join(output_dir, f"perf_v{version}.json")
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(payload, f, indent=2, ensure_ascii=False)
+        agg = payload["aggregated"]
+        report["versions"][str(version)] = {
+            "rows": len(v_rows),
+            "overall": agg["overall"],
+            "bias": agg["bias"],
+            "execution": agg["execution"],
+        }
+    with open(os.path.join(output_dir, "comparison.json"), "w",
+              encoding="utf-8") as f:
+        json.dump(report, f, indent=2, ensure_ascii=False)
+    return report
+
+
+def _print_compare(report: dict, output_dir: str) -> None:
+    print("COMPARATIVO POR EVAL_VERSION (solo lectura; históricos intactos)")
+    print("=" * 64)
+    for version, stats in sorted(report.get("versions", {}).items()):
+        ov = stats["overall"]
+        ex = stats["execution"]
+        print(f"  eval_version={version}  filas={stats['rows']}  "
+              f"hit={ov['hit']} miss={ov['miss']} skip={ov['skip']}  "
+              f"hit_rate={ov.get('hit_rate')}")
+        if ex.get("r_mean") is not None:
+            print(f"    R medio: {ex['r_mean']:+.3f} (n={ex['n_r']})")
+        print(f"    Ejecución: tp1={ex['tp1']} tp2={ex['tp2']} "
+              f"stop={ex['stop']} no_fill={ex['no_fill']} "
+              f"pending={ex['pending']} none={ex['none']}")
+    print(f"  · comparison.json y perf_v*.json → {output_dir}")
 
 
 def _load_entries() -> list[dict]:
@@ -123,7 +177,22 @@ def main():
                         help="Filtrar sesiones, ej: tokio,londres,ny")
     parser.add_argument("--all", action="store_true",
                         help="Reevaluar todo el logbook, no solo pendientes")
+    parser.add_argument("--compare", action="store_true",
+                        help="Comparar eval_version existentes en modo solo "
+                             "lectura (no modifica históricos)")
+    parser.add_argument("--results-file", default=None,
+                        help="Archivo eval_results.jsonl de entrada para --compare")
+    parser.add_argument("--output-dir", default=None,
+                        help="Carpeta de salida para --compare "
+                             "(default: output/compare)")
     args = parser.parse_args()
+
+    if args.compare:
+        results_path = args.results_file or EVAL_RESULTS
+        output_dir = args.output_dir or DEFAULT_COMPARE_DIR
+        report = compare_eval_versions(results_path, output_dir)
+        _print_compare(report, output_dir)
+        return
 
     min_hours = args.min_hours if args.min_hours is not None else args.horizon
     if min_hours < args.horizon:
@@ -162,7 +231,9 @@ def main():
         payload = build_perf_payload(existing, by_version=args.by_version)
         with open(PERF_JSON, "w", encoding="utf-8") as f:
             json.dump(payload, f, indent=2, ensure_ascii=False)
-        print(f"  · perf.json → {PERF_JSON} ({len(existing)} filas)")
+        print(f"  · perf.json → {PERF_JSON} "
+              f"({payload.get('row_count')} filas "
+              f"eval_version={payload.get('eval_version')})")
         return
 
     seen_assets = set()
@@ -211,6 +282,9 @@ def main():
     print("\n" + "=" * 64)
     print("RESULTADO ACUMULADO (decisión operativa al cierre del horizonte)")
     print("=" * 64)
+    print(f"  eval_version activa: {payload.get('eval_version')} "
+          f"({payload.get('row_count')} filas; "
+          f"disponibles: {payload.get('available_eval_versions')})")
     print(f"  Total: {fmt(agg['overall'])}")
     if agg["overall"].get("calibration"):
         cal = agg["overall"]["calibration"]
@@ -243,13 +317,23 @@ def main():
         for ses, stats in sorted(agg["by_session"].items()):
             print(f"  {ses:12s}  {fmt(stats)}")
 
+    by_eval = agg.get("by_eval_version") or {}
+    if by_eval:
+        print("\n" + "-" * 64)
+        print("POR EVAL VERSION (desglose separado, sin mezclar)")
+        print("-" * 64)
+        for ev, stats in sorted(by_eval.items()):
+            print(f"  v{ev}: filas={stats['rows']:4d}  {fmt(stats['overall'])}")
+
     with open(PERF_JSON, "w", encoding="utf-8") as f:
         json.dump(payload, f, indent=2, ensure_ascii=False)
     write_eval_results(EVAL_RESULTS, merged)
 
-    print(f"\n  · perf.json → {PERF_JSON}")
+    print(f"\n  · perf.json → {PERF_JSON} "
+          f"(eval_version={payload.get('eval_version')})")
     print(f"  · eval_results.jsonl → {EVAL_RESULTS} "
-          f"({len(merged)} filas v2/v{EVAL_VERSION})")
+          f"({len(merged)} filas totales; "
+          f"por eval_version: {payload.get('available_eval_versions')})")
 
     if args.write:
         write_back_calls(LOGBOOK, entries, all_results)

@@ -1,7 +1,8 @@
 import json
 from datetime import datetime, timedelta, timezone
 
-from modules.performance_feedback import build_feedback_block
+from modules.evaluator import EVAL_VERSION
+from modules.performance_feedback import build_feedback_block, load_results
 
 
 def _rows(n=60):
@@ -9,22 +10,26 @@ def _rows(n=60):
     ts = (now - timedelta(hours=2)).isoformat()
     rows = []
     for i in range(30):
-        rows.append({"eval_version": 2, "timestamp": ts, "asset": "SP500",
+        rows.append({"eval_version": EVAL_VERSION, "timestamp": ts,
+                     "asset": "SP500",
                      "decision": "LONG", "hit": False, "bias_hit": False,
                      "outcome": "stop", "r_realized": -1.01,
                      "probability_declared": 60.0})
     for i in range(10):
-        rows.append({"eval_version": 2, "timestamp": ts, "asset": "SP500",
+        rows.append({"eval_version": EVAL_VERSION, "timestamp": ts,
+                     "asset": "SP500",
                      "decision": "LONG", "hit": True, "bias_hit": True,
                      "outcome": "tp1", "r_realized": 1.5,
                      "probability_declared": 60.0})
     for i in range(15):
-        rows.append({"eval_version": 2, "timestamp": ts, "asset": "GOLD",
+        rows.append({"eval_version": EVAL_VERSION, "timestamp": ts,
+                     "asset": "GOLD",
                      "decision": "SHORT", "hit": None, "bias_hit": None,
                      "outcome": "no_fill", "r_realized": None,
                      "probability_declared": None})
     for i in range(5):
-        rows.append({"eval_version": 2, "timestamp": ts, "asset": "OIL",
+        rows.append({"eval_version": EVAL_VERSION, "timestamp": ts,
+                     "asset": "OIL",
                      "decision": "WAIT", "hit": None, "bias_hit": True,
                      "outcome": None, "r_realized": None})
     return rows
@@ -46,6 +51,18 @@ def test_bloque_con_reglas(tmp_path):
 
 
 def test_sin_historial_devuelve_vacio(tmp_path):
+    assert build_feedback_block(str(tmp_path)) == ""
+
+
+def test_feedback_ignora_filas_de_otra_eval_version(tmp_path):
+    path = tmp_path / "eval_results.jsonl"
+    with open(path, "w", encoding="utf-8") as f:
+        for r in _rows():
+            # Fuerza una versión vieja: no debe entrar al feedback actual.
+            r = dict(r, eval_version=EVAL_VERSION - 1)
+            f.write(json.dumps(r) + "\n")
+
+    assert load_results(str(tmp_path)) == []
     assert build_feedback_block(str(tmp_path)) == ""
 
 
