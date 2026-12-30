@@ -31,6 +31,7 @@ Ver [Ejecución automática](#ejecución-automática-en-la-nube-github-actions).
 14. [Troubleshooting](#troubleshooting)
 15. [Skills de diseño para OpenCode](#skills-de-diseño-para-opencode)
 16. [Roadmap](#roadmap)
+17. [Fórmulas y unidades](docs/FORMULAS.md)
 
 ---
 
@@ -61,8 +62,10 @@ Cada corrida (manual o programada) produce un informe institucional con:
   dato no diluyen (su peso se redistribuye). El Fear & Greed es de **crypto**:
   solo aplica a crypto. La volatilidad pondera suavemente el z-score/drawdown
   (clamp ±0.3).
-- **Matriz de correlación** (Pearson, retornos diarios de la ventana más
-  reciente de 30d) entre todos los activos, inyectada en el contexto del LLM.
+- **Matriz de correlación** (Pearson, retornos diarios de los últimos 30
+  cierres disponibles por activo, truncados a los 15 últimos; sin alineación
+  por fecha entre mercados) inyectada en el contexto del LLM. Fórmula exacta
+  y limitaciones en [`docs/FORMULAS.md`](docs/FORMULAS.md).
 - **Options flow BTC** (Deribit): PC ratio, max pain, strikes magnéticos cerca
   del spot, detección de pin day risk.
 - **COT report semanal** (CFTC): posicionamiento smart money vs speculators
@@ -536,9 +539,11 @@ Mide la **decisión operativa** (`LONG`/`SHORT`) al cierre de un horizonte fijo
 
 - `complete=false` (ventana aún abierta) → no se puntúa.
 - `WAIT`/`NO TRADE` no son calls operables → skip (no inflan el hit rate).
-- Ejecución de niveles con fill obligatorio (`low ≤ entry ≤ high`), TP antes
-  que SL salvo empate en la misma vela (gana el stop, criterio conservador) y
-  primer TP cierra la posición (sin runner).
+- Ejecución de niveles con fill obligatorio (la vela solapa `entry` o la zona
+  `[entry_low, entry_high]`). En cada vela el stop se comprueba antes que el
+  TP: si ambos se tocan, gana el stop (criterio conservador). El primer TP
+  alcanzado cierra la posición (sin runner; hoy TP1). Ver
+  [`docs/FORMULAS.md`](docs/FORMULAS.md) §6.
 - Costos por activo (spread/slippage) restados del R: `r_realized`.
 - Yields (`US10Y`/`US02Y`) se miden en puntos porcentuales, no en % relativo,
   y usan velas diarias (`2YY=F` para el 2Y).
@@ -596,12 +601,19 @@ POR ACTIVO / POR PROMPT VERSION / POR SESIÓN
 
 - La dirección se toma de `decision` (legacy: inferida de entry/stop, o del
   setup+sesgo al normalizar).
-- Fill obligatorio: la vela debe operar el `entry`; si nunca lo toca →
-  `no_fill` (no cuenta como acierto direccional del trade).
-- Conservador: si stop y TP tocan la misma vela, gana el stop.
-- `r_realized` = R:R al primer TP alcanzado (sin runner) − `cost_r`.
-- Activos con historia: BTC/ETH/SOL (Binance) + SP500/NASDAQ/GOLD/OIL/DXY/VIX/
-  SILVER (yfinance 1h) y US10Y/US02Y (yfinance diario).
+- Fill obligatorio: la vela debe operar el `entry` (o solapar la zona de
+  entrada); si nunca lo toca → `no_fill`, sin `r_realized`. ⚠️ Comportamiento
+  actual: el `hit` direccional al horizonte se calcula para toda decisión
+  `LONG`/`SHORT` aunque resulte `no_fill`; separar dirección de ejecución y
+  retirar `no_fill` del hit rate está pendiente en Fase 1.
+- Conservador: si stop y TP tocan la misma vela, gana el stop (se comprueba
+  primero).
+- `r_realized` = R:R al primer TP alcanzado (sin runner) − `cost_r`. Las
+  posiciones llenadas que no tocan stop ni TP (`outcome="none"`) hoy no tienen
+  `r_realized` y quedan fuera del R medio (pendiente Fase 1).
+- Activos con historia: BTC/ETH/SOL/XRP (Binance) + SP500/NASDAQ/GOLD/OIL/DXY/
+  VIX/SILVER (yfinance 1h), BRENT/DOW (yfinance 1h) y US10Y/US02Y (yfinance
+  diario). Para activos sin historia configurada sólo se evalúa dirección.
 
 ### Calibración
 
@@ -869,7 +881,7 @@ Remove-Item -Recurse -Force .\.cache
 | Hecho | Fase 7: cadena de IA Gemini (fallback entre modelos + 2 pasadas con espera por cuota) |
 | Hecho | Fase 8 (P0): medición confiable — evaluador v3 (horizonte fijo, decisión operativa, fill obligatorio, stop conservador, costos, yields en pp), motor determinista, US02Y `2YY=F`, nombres por sesión, evaluación en CI, tests + pytest |
 | Hecho | Fase 9 (P1): loop de aprendizaje — features por call, buckets (probability/confidence/quality/risk-ATR/sesgo), ejecución por activo en dashboard, feedback medido al prompt, `call_id`/`session` en el logbook |
-| Hecho | Fase 10 (P2 parcial): HTML del brief escapa markup crudo de la IA (anti-XSS + `</script>` en payloads), correlación con ventana reciente (no la más vieja), reuso del historial diario 2y de yfinance (sin doble descarga), volumen diario parcial marcado (`vela_diaria_parcial` + ratio aparte), bias engine con pesos adaptativos por ADX y sin dilución por datos ausentes (F&G solo crypto) |
+| Hecho | Fase 10 (P2 parcial): HTML del brief escapa markup crudo de la IA (anti-XSS + `</script>` en payloads), correlación sobre retornos diarios recientes truncados a 15 (sin alineación por fecha ni ventana 90d; ver `docs/FORMULAS.md`), reuso del historial diario 2y de yfinance (sin doble descarga), volumen diario parcial marcado (`vela_diaria_parcial` + ratio aparte), bias engine con pesos adaptativos por ADX y sin dilución por datos ausentes (F&G solo crypto) |
 | Hecho | Fase 11: fallback multi-proveedor OpenRouter/Groq (OpenAI-compatible, `nvidia/nemotron-3-ultra-550b-a55b:free` / `llama-3.3-70b-versatile` / `meta-models/muse-spark-open`, retry y conmutación 403/404) |
 | Pendiente | Alertas intradía (re-runs cada 30 min con bias score delta > threshold) |
 | Pendiente | Análisis de cohortes por modelo IA (hit rate por proveedor/modelo en el dashboard) |
@@ -886,11 +898,11 @@ Remove-Item -Recurse -Force .\.cache
   Si se agota la cuota, el fallback pasa a Groq (si hay `GROQ_API_KEY`).
 - `thinking_config.thinking_budget=0` sólo aplica a modelos Gemini Flash/Lite/Flex
   soportados por el SDK; si el SDK no expone `ThinkingConfig`, se continúa sin él.
-- La validación de niveles del evaluador requiere historia: BTC/ETH/SOL
-  (Binance) y SP500/NASDAQ/GOLD/OIL/DXY/VIX/SILVER (yfinance 1h); US10Y/US02Y
-  usan velas diarias (`2YY=F`). Para el resto sólo evalúa dirección. yfinance
-  puede limitar el intradía en rangos muy antiguos (`--horizon` acota la
-  ventana).
+- La validación de niveles del evaluador requiere historia: BTC/ETH/SOL/XRP
+  (Binance) y SP500/NASDAQ/GOLD/OIL/DXY/VIX/SILVER/BRENT/DOW (yfinance 1h);
+  US10Y/US02Y usan velas diarias (`2YY=F`). Para activos sin historia
+  configurada sólo evalúa dirección. yfinance puede limitar el intradía en
+  rangos muy antiguos (`--horizon` acota la ventana).
 - La calibración del dashboard usa la `probability` declarada por el LLM; si el
   modelo no la emite, no se calcula (ya no usa `confidence`).
 - El conversor Markdown→HTML es propio (sin dependencias). Soporta lo esencial
