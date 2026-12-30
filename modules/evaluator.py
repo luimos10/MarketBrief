@@ -32,7 +32,9 @@ from modules.logbook import normalize_structured
 
 logger = logging.getLogger("MarketBrief")
 
-EVAL_VERSION = 3
+# v4 (2026-12-30): las operaciones llenadas que no tocan stop ni TP se cierran
+# a mercado al final del horizonte (outcome="none", exit_reason="horizon_close").
+EVAL_VERSION = 4
 
 # Config por activo: ticker de historia, umbral direccional (% relativo) y
 # costo round-trip asumido (% del precio). Los umbrales reflejan la vol
@@ -509,9 +511,26 @@ def evaluate_asset_call(asset: str, call: dict, snapshot_price: float | None,
 
     result["filled"] = True
     if outcome is None:
-        result["outcome"] = "pending" if not complete else "none"
+        if not complete:
+            result["outcome"] = "pending"
+            result["level_hit"] = None
+            result["r_realized"] = None
+            return result
+        # v4: operación llenada que no tocó stop ni TP. Se cierra a mercado con
+        # el close de la última vela de la ventana (exit_price) y se resta el
+        # costo round-trip (cost_r), igual que en stop/TP.
+        result["outcome"] = "none"
+        result["exit_reason"] = "horizon_close"
         result["level_hit"] = None
-        result["r_realized"] = None
+        if exit_price is None:
+            result["r_realized"] = None
+            return result
+        raw_r = (
+            (exit_price - entry) / risk
+            if direction == "LONG"
+            else (entry - exit_price) / risk
+        )
+        result["r_realized"] = round(raw_r - cost_r, 3)
         return result
 
     result["outcome"] = outcome
