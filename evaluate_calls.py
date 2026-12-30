@@ -281,24 +281,29 @@ def main():
     # Historia horaria: un solo fetch por activo que cubra desde el call más
     # antiguo hasta el horizonte del más nuevo.
     histories = {}
+    histories_meta = {}
     if not args.no_levels:
         level_assets = {a for a in seen_assets if a in LEVEL_ASSETS}
         max_ts = max(ts for _, ts in selected)
         min_ts = min(ts for _, ts in selected)
         fetch_end = min(max_ts + timedelta(hours=args.horizon), now)
         for asset in sorted(level_assets):
-            hist = fetch_history(asset, min_ts, fetch_end)
+            hist, meta = fetch_history(
+                asset, min_ts, fetch_end, return_meta=True)
             histories[asset] = hist
+            histories_meta[asset] = meta
             if hist:
                 print(f"  · {asset}: {len(hist)} velas "
-                      f"[{hist[0]['ts']:%m-%d %H:%M} → {hist[-1]['ts']:%m-%d %H:%M}]")
+                      f"[{hist[0]['ts']:%m-%d %H:%M} → {hist[-1]['ts']:%m-%d %H:%M}] "
+                      f"({meta.get('source')}/{meta.get('instrument_type')})")
             else:
                 print(f"  · {asset}: sin historia")
 
     all_results: list[dict] = []
     for e, _ in selected:
         all_results.extend(
-            evaluate_call(e, histories, horizon_hours=args.horizon)
+            evaluate_call(e, histories, horizon_hours=args.horizon,
+                          histories_meta=histories_meta)
         )
 
     existing = load_eval_results(EVAL_RESULTS)

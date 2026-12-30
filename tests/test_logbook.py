@@ -1,6 +1,7 @@
 from modules.logbook import (append_call, build_feature_snapshot,
-                             normalize_structured, quality_from_score,
-                             setup_quality_label, strip_json_block_from_md)
+                             build_market_snapshot, normalize_structured,
+                             quality_from_score, setup_quality_label,
+                             strip_json_block_from_md)
 
 
 def test_decision_desde_setup_y_sesgo():
@@ -133,3 +134,31 @@ def test_strip_json_elimina_anexo_vacio():
     assert "ANEXO TÉCNICO" not in out
     assert '"report"' not in out
     assert out.rstrip().endswith("Texto.")
+
+
+def test_snapshot_registra_instrumento_y_fuente_crypto():
+    market_data = {
+        "timestamp": "2026-12-30 08:00:00",
+        "crypto_derivatives": {
+            "BTCUSDT": {
+                "precio": 100.0,
+                "_futures_source": "okx",
+            },
+            "ETHUSDT": {
+                "precio": 50.0,
+                "_fallback_source": "data-api.binance.vision (spot)",
+                "_futures_source": "okx",
+            },
+        },
+        "traditional_markets": {
+            "S&P 500 (ES)": {"precio_actual": 5000.0},
+        },
+        "bias_scores": {},
+    }
+    snap = build_market_snapshot(market_data)
+    assert snap["prices"]["BTCUSDT"] == 100.0
+    assert snap["instruments"]["BTCUSDT"] == "perp"
+    assert snap["sources"]["BTCUSDT"] == "okx"
+    assert snap["instruments"]["ETHUSDT"] == "spot"
+    assert "spot" in snap["sources"]["ETHUSDT"]
+    assert snap["prices"]["S&P 500 (ES)"] == 5000.0

@@ -603,7 +603,13 @@ def build_market_snapshot(market_data: dict) -> dict:
     Extrae un snapshot compacto de precios + bias scores actuales,
     para usar como ground truth en la evaluación posterior.
     """
-    snap = {"timestamp": market_data.get("timestamp"), "prices": {}, "bias": {}}
+    snap = {
+        "timestamp": market_data.get("timestamp"),
+        "prices": {},
+        "instruments": {},
+        "sources": {},
+        "bias": {},
+    }
 
     def _to_float(v):
         try:
@@ -611,10 +617,21 @@ def build_market_snapshot(market_data: dict) -> dict:
         except (TypeError, ValueError):
             return None
 
-    # Precios crypto
+    # Precios crypto (+ instrumento/fuente para detectar mezcla spot/perp)
     for symbol_raw, sym_data in market_data.get("crypto_derivatives", {}).items():
         if isinstance(sym_data, dict) and "precio" in sym_data:
             snap["prices"][symbol_raw] = _to_float(sym_data.get("precio"))
+            fallback = str(sym_data.get("_fallback_source") or "")
+            source = (
+                sym_data.get("_fallback_source")
+                or sym_data.get("_futures_source")
+                or sym_data.get("_ohlcv_source")
+                or "binance_futures"
+            )
+            snap["instruments"][symbol_raw] = (
+                "spot" if "spot" in fallback.lower() else "perp"
+            )
+            snap["sources"][symbol_raw] = str(source)
 
     # Precios tradicionales
     for name, vals in market_data.get("traditional_markets", {}).items():

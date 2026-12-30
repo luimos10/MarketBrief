@@ -37,7 +37,10 @@ logger = logging.getLogger("MarketBrief")
 # a mercado al final del horizonte (outcome="none", exit_reason="horizon_close").
 # v5 (2026-12-30): clasificación direccional win/loss/flat con banda simétrica
 # (direction_result) y universos direction_all / direction_filled.
-EVAL_VERSION = 5
+# v6 (2026-12-30): ventana exacta sin look-ahead (velas cerradas <= window_end),
+# cobertura mínima, historia de perpetuos Binance→Bybit→OKX→yfinance spot
+# marcada con history_source/instrument_type y basis_warning.
+EVAL_VERSION = 6
 
 # Estadística agregada (Wilson 95 %, muestra mínima y líneas base). No cambia
 # las fórmulas por fila, por eso no sube EVAL_VERSION.
@@ -99,10 +102,12 @@ YF_HISTORY_TICKERS = {
 DEFAULT_THRESHOLD_PCT = 0.50
 DEFAULT_COST_PCT = 0.05
 
-BINANCE_HOSTS = (
-    "https://api.binance.com",
-    "https://data-api.binance.vision",
-)
+BINANCE_FUTURES_BASE = "https://fapi.binance.com"
+BYBIT_BASE = "https://api.bybit.com"
+OKX_BASE = "https://www.okx.com"
+
+# Cobertura mínima para activos 24/7 (cripto) sobre la ventana exacta.
+MIN_COVERAGE_RATIO = 0.85
 
 ACTIONABLE = ("LONG", "SHORT")
 
@@ -120,56 +125,200 @@ def _asset_cfg(asset: str) -> dict:
     return ASSET_EVAL_CONFIG.get(asset.upper(), {})
 
 
-# ═══════════════════════════════════════════════════════
-# HISTORIA DE PRECIOS (para validar niveles/TP/SL)
-# ═══════════════════════════════════════════════════════
+def _interval_delta(interval: str | None) -> timedelta:
+    """Duración de una vela tipo '1h', '15m', '1d'."""
+    text = (interval or "1h").strip().lower()
+    try:
+        if text.endswith("m"):
+            return timedelta(minutes=int(text[:-1]))
+        if text.endswith("h"):
+            return timedelta(hours=int(text[:-1]))
+        if text.endswith("d"):
+            return timedelta(days=int(text[:-1]))
+    except ValueError:
+        pass
+    return timedelta(hours=1)
 
-def _binance_klines(asset: str, start: datetime, end: datetime) -> list[dict]:
+
+def _bybit_interval(interval: str) -> str:
+    text = (interval or "1h").strip().lower()
+    return {"1h": "60", "4h": "240", "1d": "D", "15m": "15", "5m": "5"}.get(
+        text, "60"
+    )
+
+
+def _okx_bar(interval: str) -> str:
+    text = (interval or "1h").strip().lower()
+    return {"1h": "1H", "4h": "4H", "1d": "1D", "15m": "15m", "5m": "5m"}.get(
+        text, "1H"
+    )
+
+
+def _okx_swap_inst(asset: str) -> str:
+    base = BINANCE_HISTORY_PAIRS[asset]
+    if base.endswith("USDT"):
+        base = base[:-4]
+    return f"{base}-USDT-SWAP"
+
+
+def _yf_instrument_type(asset: str, cfg: dict) -> str:
+    ticker = cfg.get("yf", "")
+    if cfg.get("unit") == "pp":
+        return "yield_index" if ticker.startswith("^") else "yield_future"
+    if ticker.endswith("=F"):
+        return "futures"
+    if ticker.startswith("^") or ticker == "DX-Y.NYB":
+        return "index"
+    return "unknown"
+
+
+def _binance_futures_klines(asset: str, start: datetime,
+                            end: datetime) -> list[dict]:
+    """Klines de Binance USDⓈ-M Futures (perp) con paginación."""
     pair = BINANCE_HISTORY_PAIRS[asset]
     start_ms = int(start.timestamp() * 1000)
     end_ms = int(end.timestamp() * 1000)
+    delta = _interval_delta("1h")
     rows = []
     cursor = start_ms
 
     while cursor < end_ms:
-        payload = None
-        for host in BINANCE_HOSTS:
-            try:
-                r = requests.get(
-                    f"{host}/api/v3/klines",
-                    params={
-                        "symbol": pair,
-                        "interval": "1h",
-                        "startTime": cursor,
-                        "endTime": end_ms,
-                        "limit": 1000,
-                    },
-                    timeout=15,
-                )
-                if r.status_code == 200:
-                    payload = r.json()
-                    break
-            except Exception:
-                continue
+        r = requests.get(
+            f"{BINANCE_FUTURES_BASE}/fapi/v1/klines",
+            params={
+                "symbol": pair,
+                "interval": "1h",
+                "startTime": cursor,
+                "endTime": end_ms,
+                "limit": 1000,
+            },
+            timeout=15,
+        )
+        if r.status_code != 200:
+            raise RuntimeError(f"binance futures HTTP {r.status_code}")
+        payload = r.json()
         if not payload:
             break
+        last_open = cursor
         for k in payload:
+            open_ms = int(k[0])
+            open_ts = datetime.fromtimestamp(open_ms / 1000, tz=timezone.utc)
             rows.append({
-                "ts": datetime.fromtimestamp(k[0] / 1000, tz=timezone.utc),
+                "ts": open_ts,
+                "close_ts": open_ts + delta,
                 "high": float(k[2]),
                 "low": float(k[3]),
                 "close": float(k[4]),
             })
-        cursor = payload[-1][0] + 1
+            last_open = max(last_open, open_ms)
+        if last_open < cursor:
+            break
+        cursor = last_open + 1
 
     rows.sort(key=lambda r: r["ts"])
     return rows
+
+
+def _bybit_klines(asset: str, start: datetime, end: datetime) -> list[dict]:
+    """Klines de Bybit linear perpetual (USDT) con paginación."""
+    symbol = BINANCE_HISTORY_PAIRS[asset]
+    start_ms = int(start.timestamp() * 1000)
+    end_ms = int(end.timestamp() * 1000)
+    delta = _interval_delta("1h")
+    rows_by_ts = {}
+    cursor = start_ms
+
+    while cursor < end_ms:
+        r = requests.get(
+            f"{BYBIT_BASE}/v5/market/kline",
+            params={
+                "category": "linear",
+                "symbol": symbol,
+                "interval": _bybit_interval("1h"),
+                "start": cursor,
+                "end": end_ms,
+                "limit": 1000,
+            },
+            timeout=15,
+        )
+        if r.status_code != 200:
+            raise RuntimeError(f"bybit HTTP {r.status_code}")
+        data = (r.json().get("result") or {}).get("list") or []
+        if not data:
+            break
+        max_open = cursor
+        for item in data:
+            open_ms = int(item[0])
+            if open_ms < start_ms or open_ms > end_ms:
+                continue
+            open_ts = datetime.fromtimestamp(open_ms / 1000, tz=timezone.utc)
+            rows_by_ts[open_ms] = {
+                "ts": open_ts,
+                "close_ts": open_ts + delta,
+                "high": float(item[2]),
+                "low": float(item[3]),
+                "close": float(item[4]),
+            }
+            max_open = max(max_open, open_ms)
+        if max_open < cursor or max_open >= end_ms:
+            break
+        cursor = max_open + 1
+
+    rows = sorted(rows_by_ts.values(), key=lambda r: r["ts"])
+    return rows
+
+
+def _okx_swap_klines(asset: str, start: datetime, end: datetime) -> list[dict]:
+    """Klines de OKX USDT Swap via history-candles (paginado hacia atrás)."""
+    inst = _okx_swap_inst(asset)
+    start_ms = int(start.timestamp() * 1000)
+    end_ms = int(end.timestamp() * 1000)
+    delta = _interval_delta("1h")
+    rows_by_ts = {}
+    cursor = end_ms
+
+    for _ in range(200):
+        r = requests.get(
+            f"{OKX_BASE}/api/v5/market/history-candles",
+            params={
+                "instId": inst,
+                "bar": _okx_bar("1h"),
+                "after": cursor,
+                "limit": 100,
+            },
+            timeout=15,
+        )
+        if r.status_code != 200:
+            raise RuntimeError(f"okx HTTP {r.status_code}")
+        data = r.json().get("data") or []
+        if not data:
+            break
+        min_open = cursor
+        for item in data:
+            open_ms = int(item[0])
+            if open_ms < start_ms or open_ms > end_ms:
+                continue
+            open_ts = datetime.fromtimestamp(open_ms / 1000, tz=timezone.utc)
+            rows_by_ts[open_ms] = {
+                "ts": open_ts,
+                "close_ts": open_ts + delta,
+                "high": float(item[2]),
+                "low": float(item[3]),
+                "close": float(item[4]),
+            }
+            min_open = min(min_open, open_ms)
+        if min_open >= cursor or min_open <= start_ms:
+            break
+        cursor = min_open
+
+    return sorted(rows_by_ts.values(), key=lambda r: r["ts"])
 
 
 def _yf_klines(ticker: str, start: datetime, end: datetime,
                interval: str = "1h") -> list[dict]:
     # yfinance trata `end` como exclusivo: sumamos un día para incluir el cierre.
     end_inclusive = (end + timedelta(days=1)).strftime("%Y-%m-%d")
+    delta = _interval_delta(interval)
     df = yf.download(
         ticker,
         interval=interval,
@@ -199,43 +348,147 @@ def _yf_klines(ticker: str, start: datetime, end: datetime,
             continue
         if any(v != v for v in (high, low, close)):  # NaN
             continue
-        rows.append({"ts": ts, "high": high, "low": low, "close": close})
+        rows.append({
+            "ts": ts, "close_ts": ts + delta,
+            "high": high, "low": low, "close": close,
+        })
 
     rows.sort(key=lambda r: r["ts"])
     return rows
 
 
-def fetch_history(asset: str, start: datetime, end: datetime) -> list[dict]:
-    """Devuelve velas horarias (ts, high, low, close) entre start y end."""
+def fetch_history(asset: str, start: datetime, end: datetime,
+                  *, return_meta: bool = False):
+    """Devuelve velas (ts, close_ts, high, low, close) entre start y end.
+
+    Prioridad cripto: Binance Futures (perp) → Bybit linear perp → OKX USDT
+    Swap → yfinance spot (último recurso, se marca `instrument_type="spot"`).
+    Tradicionales: yfinance (fuente `yfinance`, instrumento según ticker).
+    Con `return_meta=True` devuelve `(rows, {"source", "instrument_type"})`.
+    """
     asset = asset.upper().strip()
     cfg = _asset_cfg(asset)
+    interval = cfg.get("interval", "1h")
+
+    def _result(rows, source, instrument):
+        if return_meta:
+            return rows, {"source": source, "instrument_type": instrument}
+        return rows
 
     if asset in BINANCE_HISTORY_PAIRS:
-        try:
-            rows = _binance_klines(asset, start, end)
-            if rows:
-                return rows
-        except Exception as e:
-            logger.warning(f"  [eval] Sin historia Binance para {asset}: {e}")
+        for source, instrument, fetcher in (
+            ("binance_futures", "perp",
+             lambda: _binance_futures_klines(asset, start, end)),
+            ("bybit_linear", "perp",
+             lambda: _bybit_klines(asset, start, end)),
+            ("okx_swap", "perp",
+             lambda: _okx_swap_klines(asset, start, end)),
+        ):
+            try:
+                rows = fetcher()
+                if rows:
+                    return _result(rows, source, instrument)
+            except Exception as e:
+                logger.warning(f"  [eval] Sin historia {source} para {asset}: {e}")
         fallback = cfg.get("yf_fallback")
         if fallback:
             try:
-                return _yf_klines(fallback, start, end)
+                rows = _yf_klines(fallback, start, end, interval=interval)
+                if rows:
+                    return _result(rows, "yfinance_spot", "spot")
             except Exception as e:
                 logger.warning(f"  [eval] Sin fallback yfinance para {asset}: {e}")
-        return []
+        return _result([], "none", None)
 
     if asset in YF_HISTORY_TICKERS:
         try:
-            return _yf_klines(
-                YF_HISTORY_TICKERS[asset], start, end,
-                interval=cfg.get("interval", "1h"),
+            rows = _yf_klines(
+                YF_HISTORY_TICKERS[asset], start, end, interval=interval,
             )
+            if rows:
+                return _result(
+                    rows, "yfinance", _yf_instrument_type(asset, cfg))
         except Exception as e:
             logger.warning(f"  [eval] Sin historia yfinance para {asset}: {e}")
-            return []
+        return _result([], "none", None)
 
-    return []
+    return _result([], "none", None)
+
+
+def _bar_close_ts(bar: dict, delta: timedelta) -> datetime | None:
+    cts = bar.get("close_ts")
+    if isinstance(cts, datetime):
+        return cts
+    ts = bar.get("ts")
+    if isinstance(ts, datetime):
+        return ts + delta
+    return None
+
+
+def _select_window_bars(hist: list[dict] | None, window_start: datetime,
+                        window_end: datetime, cfg: dict,
+                        is_crypto: bool) -> tuple[list[dict], float, bool]:
+    """Selecciona velas completamente cerradas dentro de la ventana exacta.
+
+    - TF intradía (1h): solo velas con `ts >= window_start` y
+      `close_ts <= window_end` (excluye barras parciales al inicio y al final).
+    - TF diario (1d): velas cuyo cierre cae dentro de (window_start, window_end]
+      y abren antes de window_end (limitación del TF diario para yields).
+    - Cobertura: para cripto 24/7 exige `coverage >= MIN_COVERAGE_RATIO`;
+      para tradicionales basta al menos una vela cerrada (los cierres por
+      sesión/festivo no se penalizan; ver docs/FORMULAS.md).
+    """
+    delta = _interval_delta(cfg.get("interval", "1h"))
+    window_seconds = (window_end - window_start).total_seconds()
+    window_bars: list[dict] = []
+    for bar in hist or []:
+        if not isinstance(bar, dict):
+            continue
+        ts = bar.get("ts")
+        cts = _bar_close_ts(bar, delta)
+        if not isinstance(ts, datetime) or cts is None:
+            continue
+        if delta >= timedelta(days=1):
+            in_window = (cts <= window_end and cts > window_start
+                         and ts < window_end)
+        else:
+            in_window = (ts >= window_start and cts <= window_end)
+        if in_window:
+            row = dict(bar)
+            row["close_ts"] = cts
+            window_bars.append(row)
+
+    window_bars.sort(key=lambda b: b["ts"])
+    if window_seconds > 0:
+        covered = sum(
+            (_bar_close_ts(b, delta) - b["ts"]).total_seconds()
+            for b in window_bars
+        )
+        coverage = min(1.0, covered / window_seconds)
+    else:
+        coverage = 0.0
+
+    if is_crypto:
+        coverage_ok = bool(window_bars) and coverage >= MIN_COVERAGE_RATIO
+    else:
+        coverage_ok = bool(window_bars)
+    return window_bars, round(coverage, 3), coverage_ok
+
+
+def _basis_warning(history_instrument: str | None,
+                   snapshot_instrument: str | None) -> bool:
+    """True si historia y snapshot mezclan spot con perp/futuros sin etiquetar."""
+    hist = (history_instrument or "").lower()
+    snap = (snapshot_instrument or "").lower()
+    if not hist or hist == "unknown":
+        return False
+    if hist == "spot":
+        return snap != "spot"
+    if snap == "spot":
+        return True
+    if snap and snap not in ("unknown",):
+        return hist != snap
+    return False
 
 
 # ═══════════════════════════════════════════════════════
@@ -584,12 +837,15 @@ def evaluate_asset_call(asset: str, call: dict, snapshot_price: float | None,
 
 
 def evaluate_call(entry: dict, histories: dict, horizon_hours: int = 24,
-                  latest_prices: dict = None) -> dict:
+                  latest_prices: dict = None,
+                  histories_meta: dict | None = None) -> list[dict]:
     """Evalúa todas las entradas de activos de un call del logbook."""
     structured = normalize_structured(entry.get("structured"))
     assets = (structured or {}).get("assets") or {}
     snap = entry.get("snapshot") or {}
     snap_prices = snap.get("prices", {})
+    instruments_snap = snap.get("instruments") or {}
+    histories_meta = histories_meta or {}
     ts = entry.get("timestamp", "")
     call_id = entry.get("call_id")
 
@@ -602,7 +858,7 @@ def evaluate_call(entry: dict, histories: dict, horizon_hours: int = 24,
 
     window_start = call_ts
     window_end = call_ts + timedelta(hours=horizon_hours)
-    complete = datetime.now(timezone.utc) >= window_end
+    complete_clock = datetime.now(timezone.utc) >= window_end
 
     internal_names = {
         "BTC": "BTCUSDT", "ETH": "ETHUSDT", "SOL": "SOLUSDT",
@@ -627,16 +883,49 @@ def evaluate_call(entry: dict, histories: dict, horizon_hours: int = 24,
               or call.get("precio_referencia"))
         sp = _to_float(sp) if sp not in (None, "", 0) else None
 
-        bars_window = None
-        hist = histories.get(alias.upper())
-        if hist:
-            bars_window = [b for b in hist
-                           if window_start <= b["ts"] < window_end]
+        alias_upper = alias.upper()
+        hist = histories.get(alias_upper)
+        cfg = _asset_cfg(alias)
+        is_crypto = alias_upper in BINANCE_HISTORY_PAIRS
+        window_bars, coverage, coverage_ok = _select_window_bars(
+            hist, window_start, window_end, cfg, is_crypto)
+        complete = complete_clock and coverage_ok
 
         r = evaluate_asset_call(
-            alias.upper(), call, sp, bars_window,
+            alias_upper, call, sp, window_bars,
             complete=complete, horizon_hours=horizon_hours,
         )
+        if complete_clock and hist and not coverage_ok:
+            if is_crypto:
+                r["reason"] = (
+                    "cobertura insuficiente en la ventana "
+                    f"({coverage:.2f} < {MIN_COVERAGE_RATIO})"
+                )
+            else:
+                r["reason"] = "sin velas cerradas en la ventana"
+
+        meta = histories_meta.get(alias_upper) or {}
+        history_instrument = meta.get("instrument_type")
+        snapshot_instrument = (
+            instruments_snap.get(alias)
+            or instruments_snap.get(internal)
+            or "unknown"
+        )
+        basis_warning = (
+            _basis_warning(history_instrument, snapshot_instrument)
+            if is_crypto else False
+        )
+        r["history_source"] = meta.get("source")
+        r["history_instrument"] = history_instrument
+        r["snapshot_instrument"] = snapshot_instrument
+        r["basis_warning"] = basis_warning
+        r["coverage"] = coverage
+        r["window_start"] = window_start.isoformat()
+        r["window_end"] = window_end.isoformat()
+        if basis_warning:
+            r["execution_excluded"] = "basis_warning"
+            r["r_realized"] = None
+
         r["timestamp"] = ts
         r["call_id"] = call_id
         r["session"] = entry.get("session", "unknown")
