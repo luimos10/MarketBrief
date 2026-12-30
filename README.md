@@ -564,6 +564,8 @@ Cada brief genera una entrada en `output/calls.jsonl` con:
 - `snapshot` (precios + bias scores al momento del brief — ground truth)
 - `shadow_signal` (señal multi-TF 4H/1H/15m en modo sombra; aditiva, solo
   observación — ver abajo)
+- `shadow_structure` (estructura SMC/ICT 4H/1H/15m de BTC en modo sombra;
+  aditiva, solo observación — ver abajo)
 - `synthetic` (si el JSON fue sintetizado por el fallback)
 - `evaluated` (lo marca el evaluador; `false` hasta entonces)
 
@@ -862,6 +864,41 @@ modifica `decision_engine`, evaluador, entregables ni dashboard.
 - No cambia `PROMPT_VERSION`, `EVAL_VERSION`, `BIAS_VERSION` ni
   `DECISION_ENGINE_VERSION`.
 
+### Estructura SMC/ICT en sombra (S2, solo observación)
+
+`modules/smc_structure.py` (`SMC_STRUCTURE_VERSION = "1.0"`) calcula estructura
+SMC/ICT determinista para `BTCUSDT` sobre velas cerradas en 4H, 1H y 15M (hasta
+300 velas por TF) mientras los OHLCV completos existen en
+`_compute_all_indicators_and_bias`. Se persiste como campo aditivo
+`shadow_structure` en `calls.jsonl`; **no** se inyecta al prompt ni modifica
+`decision_engine`, evaluador, entregables ni dashboard.
+
+- **Swings:** fractal de 2 velas a cada lado con confirmación estricta
+  (`high[i] > high[i±1]` y `high[i±2]`; lows con `<`). Se exponen los últimos
+  2 de cada lado (más reciente primero) con `price` y `bars_ago`.
+- **Tendencia:** `bullish` si los dos últimos swing highs y lows crecen
+  (HH+HL); `bearish` si ambos decrecen (LH+LL); si no, `ranging`.
+- **Último evento:** último cierre (últimas 20 velas) que rompe causalmente el
+  último swing confirmado disponible antes de esa vela. Es `BOS` si el swing
+  roto no cambia la dirección respecto al swing previo del mismo lado (high
+  roto ≥ anterior; low roto ≤ anterior); si no, `CHoCH`. Guarda `kind`,
+  `direction`, `level` y `bars_ago`.
+- **Order block:** última vela opuesta antes del evento (hasta 10 velas atrás):
+  bajista para ruptura al alza, alcista para ruptura a la baja. Zona
+  `[low, high]` y `mitigated` si alguna vela posterior la solapa.
+- **FVG:** patrón de 3 velas: alcista si `low[i] > high[i-2]` (zona
+  `[high[i-2], low[i]]`), bajista si `high[i] < low[i-2]` (zona
+  `[high[i], low[i-2]]`). Hasta los 3 no mitigados más recientes por TF (más
+  reciente primero); mitigado si una vela posterior solapa la zona.
+- **Sweeps:** en las últimas 5 velas, barrido alcista si `high > swing_high` y
+  `close < swing_high`; bajista si `low < swing_low` y `close > swing_low`,
+  usando el swing confirmado disponible en esa vela (sin look-ahead). Devuelve
+  `active`, `level` y `bars_ago` por lado.
+- Si falta un TF: ese TF queda `available=false` con motivo y el global
+  `status="partial"`/`"incomplete"`; un fallo de cálculo se loguea y omite el
+  campo sin abortar el brief. No cambia `PROMPT_VERSION`, `EVAL_VERSION`,
+  `BIAS_VERSION`, `DECISION_ENGINE_VERSION` ni `SHADOW_SIGNAL_VERSION`.
+
 ### Features por call (aprendizaje)
 
 Cada entrada nueva del logbook guarda `features` por activo (`modules/logbook.py`
@@ -1154,6 +1191,7 @@ Remove-Item -Recurse -Force .\.cache
 | Hecho | Fase 25 (señal/motor, V2c-1): trazabilidad aditiva del bias — `bias_detail` por activo en `snapshot` y `features` con componentes crudos, pesos efectivos y pre-ADX, faltantes/redistribución, ADX e `is_crypto`; sin cambios de fórmula ni prompt (`BIAS_VERSION=1.1`) |
 | Hecho | Fase 26 (señal/motor, V2c-2): estudio offline walk-forward de pesos del bias y cortes ADX (`scripts/bias_weight_study.py`, solo lectura, sin cambios en producción) |
 | Hecho | Fase 27 (señal/motor, S1): señal multi-TF 4H/1H/15m de BTC en modo sombra (`modules/shadow_signal.py`, campo aditivo `shadow_signal` en `calls.jsonl`, sin efecto en prompt/decisión/evaluador; `SHADOW_SIGNAL_VERSION=1.0`) |
+| Hecho | Fase 28 (señal/motor, S2): estructura SMC/ICT determinista de BTC en modo sombra (`modules/smc_structure.py`, campo aditivo `shadow_structure` en `calls.jsonl`: swings, tendencia, BOS/CHoCH, order block, FVG y sweeps; sin efecto en prompt/decisión/evaluador; `SMC_STRUCTURE_VERSION=1.0`) |
 | Hecho | Fase 29 (señal/motor, V2c-3): contexto de bias para el LLM con pesos efectivos, pesos pre-ADX, faltantes/redistribución, `ADX14` e `is_crypto` en `format_data_context`; dicts legacy sin trazabilidad mantienen la línea compacta; `PROMPT_VERSION = v2.0.2` |
 | Pendiente | Alertas intradía (re-runs cada 30 min con bias score delta > threshold) |
 | Pendiente | Análisis de cohortes por modelo IA (hit rate por proveedor/modelo en el dashboard) |

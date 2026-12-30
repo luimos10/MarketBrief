@@ -76,6 +76,7 @@ def append_call(
     synthetic: bool = False,
     features: dict | None = None,
     shadow_signal: dict | None = None,
+    shadow_structure: dict | None = None,
     now_utc: datetime | None = None,
 ) -> str:
     """
@@ -93,6 +94,9 @@ def append_call(
             (indicadores + geometría de niveles) para análisis posterior.
         shadow_signal: señal multi-TF en modo sombra (aditiva, solo
             observación; no interviene en prompt ni decisión).
+        shadow_structure: estructura SMC/ICT determinista de BTCUSDT en
+            modo sombra (aditiva, solo observación; no interviene en
+            prompt ni decisión).
         now_utc: instante fijo de la corrida (sesión fijada al inicio).
     """
     os.makedirs(output_dir, exist_ok=True)
@@ -143,6 +147,8 @@ def append_call(
     }
     if shadow_signal is not None:
         entry["shadow_signal"] = shadow_signal
+    if shadow_structure is not None:
+        entry["shadow_structure"] = shadow_structure
     with open(path, "a", encoding="utf-8") as f:
         f.write(json.dumps(entry, default=str) + "\n")
     return path

@@ -139,6 +139,8 @@ Entrada: `_ohlcv_to_df(ohlcv)` convierte lista ccxt/dicts/DataFrame a columnas `
 
 **Señal multi-TF en sombra (S1, solo observación):** `modules/shadow_signal.py` (`SHADOW_SIGNAL_VERSION = "1.0"`). Se calcula en `brief.py` al construir la entrada del logbook y se persiste como campo aditivo `shadow_signal` en `calls.jsonl`; no se inyecta al prompt ni modifica `decision_engine`, evaluador, entregables ni dashboard. Inputs: `market_data["indicators"]["crypto"]` con claves `BTCUSDT_4h`, `BTCUSDT_1h`, `BTCUSDT_15m` (velas cerradas). Por TF: `raw = clamp(0.6 * _trend_score + 0.4 * _momentum_score, -1, 1)`; `score = raw * 0.5` si `adx14 < 15` (si falta ADX no atenúa); `score = clamp(score, -1, 1)`. Agregado: `composite = round(0.50*score_4h + 0.30*score_1h + 0.20*score_15m, 4)`; `direction = LONG` si `composite >= 0.20`, `SHORT` si `<= -0.20`, si no `NEUTRAL`; `aligned = true` solo si los tres scores tienen el mismo signo estricto (`>0` o `<0`). Si un TF falta, está vacío o contiene `"error"`: `status="incomplete"`, `direction=composite=aligned=None` y el detalle del TF guarda `available=false` + `reason`. Un fallo al calcular la señal se loguea y se omite el campo sin abortar el brief. No cambia `PROMPT_VERSION`, `EVAL_VERSION`, `BIAS_VERSION` ni `DECISION_ENGINE_VERSION`.
 
+**Estructura SMC/ICT en sombra (S2, solo observación):** `modules/smc_structure.py` (`SMC_STRUCTURE_VERSION = "1.0"`). En `_compute_all_indicators_and_bias` (mientras `_ohlcv_<tf>_full` existe, antes de limpiarlo) se calcula para `BTCUSDT` sobre 4H/1H/15M (velas cerradas, hasta `MAX_BARS=300`); se adjunta a `market_data["shadow_structure"]` y `brief.py` → `append_call` lo persiste como campo aditivo `shadow_structure` en `calls.jsonl`; no se inyecta al prompt ni modifica `decision_engine`, evaluador, entregables ni dashboard. Definiciones: swings fractales con `SWING_WING=2` a cada lado (comparación estricta; confirmados cuando cierran las 2 velas derechas); `trend = bullish` si los dos últimos swing highs y lows crecen (HH+HL), `bearish` si ambos decrecen (LH+LL), si no `ranging`. `last_event`: último cierre en las últimas `EVENT_LOOKBACK=20` velas que rompe causalmente el último swing high/low confirmado antes de esa vela (`conf.index + wing <= bar_index`); es `BOS` si el swing roto no cambia dirección respecto al swing previo del mismo lado (high roto ≥ anterior; low roto ≤ anterior; sin previo → `BOS`) y `CHoCH` si no. Order block: última vela opuesta antes del evento (`OB_LOOKBACK=10`): bajista (`close < open`) para ruptura al alza, alcista (`close > open`) para bajista; zona `[low, high]` y `mitigated` si alguna vela posterior la solapa. FVG: alcista si `low[i] > high[i-2]` → zona `[high[i-2], low[i]]`; bajista si `high[i] < low[i-2]` → zona `[high[i], low[i-2]]`; se descartan mitigados por velas posteriores y se devuelven hasta `FVG_LIMIT=3` más recientes primero. Sweeps: en las últimas `SWEEP_LOOKBACK=5` velas, `high > swing_high ∧ close < swing_high` (alcista) o `low < swing_low ∧ close > swing_low` (bajista) contra el último swing confirmado en esa vela (sin look-ahead). Si un TF falta o tiene `< MIN_BARS=10` velas: `available=false` + `reason` y global `status` `"ok"`/`"partial"`/`"incomplete"`; un fallo de cálculo se loguea y omite el campo sin abortar el brief. No cambia versiones de prompt/evaluador/bias/motor/sombra multi-TF.
+
 ---
 
 ## 6. Evaluador (`modules/evaluator.py`, `evaluate_calls.py`)
@@ -189,7 +191,7 @@ Entrada: `_ohlcv_to_df(ohlcv)` convierte lista ccxt/dicts/DataFrame a columnas `
 | Versión de bias / fórmula de score | `bias_engine.BIAS_VERSION = 1.1` (`bias_detail` aditivo desde V2c; fórmula del score sin cambios) | Sí (`bias_version`, `versions.bias_engine`) |
 | Versión de motor de decisión / `ev_r` | `decision_engine.DECISION_ENGINE_VERSION = 1.2` (V2a) | Sí (`decision_engine_version`, `versions.decision_engine`) |
 | Versión de señal multi-TF en sombra (S1) | `shadow_signal.SHADOW_SIGNAL_VERSION = 1.0` | Sí por fila (campo aditivo `shadow_signal.version`) |
-| Versión de estructura SMC (futura) | — | **No** |
+| Versión de estructura SMC/ICT en sombra (S2) | `smc_structure.SMC_STRUCTURE_VERSION = 1.0` | Sí por fila (campo aditivo `shadow_structure.version`) |
 
 **Regla operativa derivada (para futuros PRs):** todo cambio de fórmula debe subir su versión, persistirla en `calls.jsonl` (campo aditivo) y presentar métricas separadas por versión; no se mezclan métricas de versiones distintas (regla 5 del plan de mejoras).
 
@@ -207,6 +209,7 @@ Entrada: `_ohlcv_to_df(ohlcv)` convierte lista ccxt/dicts/DataFrame a columnas `
 - `modules/performance_feedback.py` — feedback al prompt.
 - `modules/logbook.py` — normalización y persistencia (`calls.jsonl` append-only; única reescritura: write-back del evaluador).
 - `modules/shadow_signal.py` — señal multi-TF 4H/1H/15m en modo sombra (solo observación).
+- `modules/smc_structure.py` — estructura SMC/ICT 4H/1H/15m en modo sombra (solo observación).
 - `docs/analisis-marketbrief-2026-06-04.md` — documento histórico; varias afirmaciones quedaron desactualizadas (ver Backlog Fase 0).
 
 ---
