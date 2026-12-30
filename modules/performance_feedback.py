@@ -19,6 +19,7 @@ from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 
 from modules.evaluator import EVAL_VERSION
+from modules.validation import row_probability_pct
 
 MAX_BLOCK_CHARS = 2200
 
@@ -86,6 +87,8 @@ def build_feedback_block(output_dir: str, days: int = 14,
     r_values = []
     probs = []
     brier_terms = []
+    cal_hits = 0
+    cal_misses = 0
     by_asset = defaultdict(lambda: {"hit": 0, "miss": 0})
     by_decision = defaultdict(lambda: {"hit": 0, "miss": 0})
 
@@ -121,17 +124,15 @@ def build_feedback_block(output_dir: str, days: int = 14,
         if rv is not None:
             r_values.append(rv)
 
-        p = r.get("probability_declared")
-        try:
-            p = float(p) if p is not None else None
-        except (TypeError, ValueError):
-            p = None
-        if p is not None and h is not None:
-            if p > 1:
-                p /= 100
-            if 0 <= p <= 1:
-                probs.append(p)
-                brier_terms.append((p - (1.0 if h else 0.0)) ** 2)
+        prob_pct = row_probability_pct(r)
+        if prob_pct is not None and h is not None:
+            p = prob_pct / 100.0
+            probs.append(p)
+            brier_terms.append((p - (1.0 if h else 0.0)) ** 2)
+            if h is True:
+                cal_hits += 1
+            else:
+                cal_misses += 1
 
     n_eval = hit + miss
     global_rate = _rate(hit, miss)
@@ -169,12 +170,14 @@ def build_feedback_block(output_dir: str, days: int = 14,
     if asset_parts:
         lines.append("- Por activo: " + " · ".join(asset_parts[:8]))
 
+    cal_actual = _rate(cal_hits, cal_misses)
     if probs:
         avg_p = round(sum(probs) / len(probs) * 100, 1)
         brier = round(sum(brier_terms) / len(brier_terms), 3)
-        gap = round(avg_p - (global_rate or 0), 1)
+        gap = round(avg_p - (cal_actual or 0), 1)
         cal = (f"- Calibración: probability media {avg_p}% vs acierto real "
-               f"{global_rate}% (gap {gap:+.1f}pp, Brier {brier}, n={len(probs)})")
+               f"{cal_actual}% en el mismo subconjunto "
+               f"(gap {gap:+.1f}pp, Brier {brier}, n={len(probs)})")
         if gap > 10:
             cal += " → SOBRECONFIANZA"
         lines.append(cal)
@@ -201,7 +204,7 @@ def build_feedback_block(output_dir: str, days: int = 14,
             f"Hit rate de decisiones {global_rate}% (<45%): reduce el número de "
             f"calls operables (solo calidad A/B) y declara probabilidades acordes "
             f"al rendimiento real, no al ideal")
-    if probs and global_rate is not None and (sum(probs) / len(probs) * 100) - global_rate > 10:
+    if probs and cal_actual is not None and (sum(probs) / len(probs) * 100) - cal_actual > 10:
         rules.append(
             "Declara `probability` calibrada: parte del hit rate real y sube como "
             "máximo +10pp hasta que la calibración converja")

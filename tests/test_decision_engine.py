@@ -139,7 +139,7 @@ def test_scoring_caps_por_dimension():
     assert any("macro_fundamental" in c for c in corrections)
 
 
-def test_sincroniza_confianza_y_calidad_con_setup_score():
+def test_sincroniza_calidad_con_setup_score_y_conserva_confidence():
     payload = {
         "report": {"date": "2026-12-03"},
         "assets": {
@@ -152,10 +152,48 @@ def test_sincroniza_confianza_y_calidad_con_setup_score():
     out, corrections = apply_decision_engine(
         payload, now=datetime(2026, 12, 3, tzinfo=timezone.utc))
     btc = out["assets"]["BTC"]
-    assert btc["confidence"] == 53
+    assert btc["confidence"] == 40
+    assert btc["setup_score"] == 53
     assert btc["signal_quality"] == "NO TRADE"
-    assert any("confidence 40" in c for c in corrections)
+    assert not any("confidence 40" in c for c in corrections)
     assert any("signal_quality A+" in c for c in corrections)
+
+
+def test_probabilidad_v2_ambigua_y_legacy_fraccion():
+    payload = {
+        "report": {"date": "2026-12-03"},
+        "assets": {
+            "BTC": {"tier": "P", "bias": 40, "decision": "LONG",
+                    "entry": 100.0, "stop": 95.0, "tp1": 110.0,
+                    "probability": 0.55},
+        },
+        "best_setup": {},
+    }
+    out, corrections = apply_decision_engine(
+        payload, prompt_version="v2.0",
+        now=datetime(2026, 12, 3, tzinfo=timezone.utc))
+    btc = out["assets"]["BTC"]
+    assert btc["probability"] is None
+    assert btc["ev_r"] is None
+    assert any("ambiguous_fraction" in c for c in corrections)
+
+    legacy_payload = {
+        "report": {"date": "2026-12-03"},
+        "assets": {
+            "BTC": {"tier": "P", "bias": 40, "decision": "LONG",
+                    "entry": 100.0, "stop": 95.0, "tp1": 110.0,
+                    "probability": 0.55},
+        },
+        "best_setup": {},
+    }
+    out2, corrections2 = apply_decision_engine(
+        legacy_payload, prompt_version="v1.4",
+        now=datetime(2026, 12, 3, tzinfo=timezone.utc))
+    btc2 = out2["assets"]["BTC"]
+    assert btc2["probability"] == 55.0
+    # p=0.55, rr=2.0 -> ev_r = 0.55*2 - 0.45 = 0.65
+    assert btc2["ev_r"] == 0.65
+    assert any("legacy_fraction_rescaled" in c for c in corrections2)
 
 
 def test_sin_setup_activo_implica_no_trade():

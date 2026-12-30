@@ -76,3 +76,33 @@ def test_inyecta_feedback_en_prompt():
 
     prompt_sin = build_full_prompt(data, "TEMPLATE", "x.txt")
     assert "FEEDBACK MEDIDO DEL SISTEMA" not in prompt_sin
+
+
+def test_feedback_calibracion_usa_mismo_subconjunto(tmp_path):
+    now = datetime.now(timezone.utc)
+    ts = (now - timedelta(hours=2)).isoformat()
+    rows = [
+        # 2 filas con probability y 100 % acierto en ese subconjunto
+        {"eval_version": EVAL_VERSION, "timestamp": ts, "asset": "BTC",
+         "prompt_version": "v2.0", "decision": "LONG", "hit": True,
+         "outcome": "tp1", "r_realized": 1.0,
+         "probability_declared": 60},
+        {"eval_version": EVAL_VERSION, "timestamp": ts, "asset": "BTC",
+         "prompt_version": "v2.0", "decision": "LONG", "hit": True,
+         "outcome": "tp1", "r_realized": 1.0,
+         "probability_declared": 60},
+        # 10 filas sin probability que fallan: cambian global_rate a 2/12
+        *[{"eval_version": EVAL_VERSION, "timestamp": ts, "asset": "BTC",
+           "prompt_version": "v2.0", "decision": "LONG", "hit": False,
+           "outcome": "stop", "r_realized": -1.0,
+           "probability_declared": None} for _ in range(10)],
+    ]
+    path = tmp_path / "eval_results.jsonl"
+    path.write_text("\n".join(json.dumps(r) for r in rows) + "\n",
+                    encoding="utf-8")
+
+    block = build_feedback_block(str(tmp_path))
+    # El acierto real de calibración es 100 % (subconjunto con probability),
+    # no el global 16.7 %.
+    assert "acierto real 100.0% en el mismo subconjunto" in block
+    assert "SOBRECONFIANZA" not in block
