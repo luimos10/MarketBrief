@@ -15,6 +15,8 @@ import logging
 
 logger = logging.getLogger("MarketBrief")
 
+BIAS_VERSION = "1.1"
+
 
 # ═══════════════════════════════════════════════════════
 # PESOS (suma = 100)
@@ -26,6 +28,37 @@ WEIGHTS = {
     "positioning": 20,   # Funding regime + L/S ratio (solo crypto)
     "sentiment":   15,   # Fear & Greed
 }
+
+# Bandas únicas de interpretación del score (-100..+100).
+# El dashboard (delivery.py) y el prompt deben usar estos mismos cortes.
+BIAS_BANDS = (
+    (60, "Muy alcista", "strong_bull"),
+    (25, "Alcista", "bull"),
+    (-25, "Neutral", "neutral"),
+    (-60, "Bajista", "bear"),
+    (-100, "Muy bajista", "strong_bear"),
+)
+
+
+def bias_label(score: int | float | None) -> str:
+    """Etiqueta cualitativa única para un score de bias -100..+100.
+
+    Bandas: >=60 Muy alcista; >=25 Alcista; >-25 Neutral; >-60 Bajista;
+    <=-60 Muy bajista (mismos cortes en dashboard y promp).
+    """
+    try:
+        s = float(score)
+    except (TypeError, ValueError):
+        return "Neutral"
+    if s >= 60:
+        return "Muy alcista"
+    if s >= 25:
+        return "Alcista"
+    if s > -25:
+        return "Neutral"
+    if s > -60:
+        return "Bajista"
+    return "Muy bajista"
 
 
 # ═══════════════════════════════════════════════════════
@@ -255,17 +288,8 @@ def compute_bias(indicators: dict,
     score = sum(weights[k] * components[k] for k in weights if k in components)
     score = max(-100, min(100, round(score)))
 
-    # Label cualitativo
-    if score >= 60:
-        label = "Muy alcista"
-    elif score >= 25:
-        label = "Alcista"
-    elif score >= -25:
-        label = "Neutral"
-    elif score >= -60:
-        label = "Bajista"
-    else:
-        label = "Muy bajista"
+    # Label cualitativo (bandas únicas compartidas con el dashboard)
+    label = bias_label(score)
 
     return {
         "score": int(score),

@@ -8,9 +8,30 @@
 import json
 import os
 import logging
-from datetime import datetime
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 
 logger = logging.getLogger("MarketBrief")
+
+_SPANISH_WEEKDAYS = [
+    "lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo",
+]
+_SPANISH_MONTHS = [
+    "", "enero", "febrero", "marzo", "abril", "mayo", "junio",
+    "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre",
+]
+
+
+def _format_prompt_date(now_utc: datetime | None = None) -> str:
+    """Fecha en español y zona de reporte (America/New_York), DST-safe."""
+    now = now_utc or datetime.now(timezone.utc)
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=timezone.utc)
+    local = now.astimezone(ZoneInfo("America/New_York"))
+    wd = _SPANISH_WEEKDAYS[local.weekday()]
+    return (f"{wd}, {local.day:02d} de {_SPANISH_MONTHS[local.month]} "
+            f"de {local.year} ({local.strftime('%H:%M')} ET; "
+            f"{now.astimezone(timezone.utc).strftime('%H:%M')} UTC)")
 
 
 def load_prompt_template(filepath: str) -> str:
@@ -82,6 +103,7 @@ def _append_indicator_lines(sections: list, vals: dict) -> None:
     """Helper para formatear bloque de indicadores de forma compacta."""
     keys_compact = [
         ("last_close", "precio"),
+        ("ema10", "EMA10"),
         ("ema20", "EMA20"),
         ("ema55", "EMA55"),
         ("ema200", "EMA200"),
@@ -134,6 +156,23 @@ def format_data_context(data: dict) -> str:
     sections.append(f"📊 DATOS DE MERCADO RECOLECTADOS — {data['timestamp']}")
     sections.append("=" * 60)
 
+    # ── QC determinista pre-LLM ──
+    qc = data.get("data_quality")
+    if isinstance(qc, dict) and qc:
+        try:
+            from modules.data_quality import quality_summary_lines
+            qc_lines = quality_summary_lines(qc)
+        except Exception:
+            qc_lines = [f"  Estado QC: {qc.get('status', 'unknown')}"]
+        if qc_lines:
+            sections.append("\n▸ QC DETERMINISTA PRE-LLM (datos verificados)")
+            sections.append("-" * 40)
+            sections.extend(qc_lines)
+            if qc.get("global_no_trade"):
+                sections.append(
+                    "  ⚠ Instrucción obligatoria: si falta dato crítico, "
+                    "emite NO TRADE y no propongas entradas.")
+
     # ── Mercados Tradicionales ──
     sections.append("\n▸ MERCADOS TRADICIONALES (Yahoo Finance)")
     sections.append("-" * 40)
@@ -159,11 +198,19 @@ def format_data_context(data: dict) -> str:
             for key, val in values.items():
                 if val is None:
                     continue
-                if key in ("candles_4h_last5", "candles_1d_last5"):
-                    lines.append(f"    • {key}: [últimas 5 velas incluidas]")
-                    for i, candle in enumerate(val):
+                if key.startswith("candles_") and isinstance(val, list):
+                    if key in ("candles_4h_last5", "candles_1d_last5"):
+                        lines.append(f"    • {key}: [últimas 5 velas incluidas]")
+                        for i, candle in enumerate(val):
+                            lines.append(
+                                f"      Vela {i+1}: O={candle['open']} H={candle['high']} L={candle['low']} C={candle['close']} V={candle['volume']}")
+                    else:
                         lines.append(
-                            f"      Vela {i+1}: O={candle['open']} H={candle['high']} L={candle['low']} C={candle['close']} V={candle['volume']}")
+                            f"    • {key}: [últimas 2 velas] " +
+                            " | ".join(
+                                f"O={c['open']} H={c['high']} L={c['low']} "
+                                f"C={c['close']} V={c['volume']}"
+                                for c in val[-2:]))
                 else:
                     lines.append(f"    • {key}: {val}")
             sections.append("\n".join(lines))
@@ -200,28 +247,48 @@ def format_data_context(data: dict) -> str:
                 sections.append("\n".join(lines))
 
     # ── Datos de Correlación ──
-    sections.append("\n▸ DATOS PARA CORRELACIONES (retornos diarios recientes)")
+    sections.append("\n▸ DATOS PARA CORRELACIONES (retornos diarios alineados, ventana 90d)")
     sections.append("-" * 40)
-    for name, values in data.get("correlation_data", {}).items():
+    corr_data = data.get("correlation_data", {}) or {}
+    corr_meta = corr_data.get("_corr_meta") or {}
+    if corr_meta:
+        sections.append(
+            f"  Ventana: {corr_meta.get('window_days')}d · "
+            f"n_eff={corr_meta.get('n_eff')} retornos alineados"
+            + (f" ({corr_meta.get('date_start')} → {corr_meta.get('date_end')})"
+               if corr_meta.get("date_start") else ""))
+    for name, values in corr_data.items():
+        if name.startswith("_") or not isinstance(values, dict):
+            continue
         if "error" in values:
             sections.append(f"  {name}: ERROR — {values['error']}")
         else:
             retornos = values.get("retornos_pct", [])
+            n_eff = values.get("n_eff")
             sections.append(
-                f"  {name}: {len(retornos)} retornos diarios disponibles")
+                f"  {name}: {len(retornos)} retornos recientes mostrados"
+                + (f" (n_eff={n_eff})" if n_eff is not None else ""))
             if retornos:
                 sections.append(f"    Retornos: {retornos}")
-    # Matriz de correlación
-    cm = data.get("correlation_data", {}).get("_corr_matrix") or {}
+    # Matriz de correlación (None = sin datos/varlanza; nunca NaN→0)
+    cm = corr_data.get("_corr_matrix") or {}
     if cm and "error" not in cm:
-        sections.append("\n  Matriz de correlación (Pearson, ventana reciente):")
+        sections.append("\n  Matriz de correlación (Pearson, alineada por fecha):")
         labels = sorted(cm.keys())
         if labels:
             sections.append("    " + " ".join(f"{l:5s}" for l in labels))
             for lbl in labels:
-                row = cm[lbl]
-                vals = " ".join(f"{row.get(l,1.0):5.2f}" for l in labels)
-                sections.append(f"    {lbl:5s} {vals}")
+                row = cm.get(lbl) or {}
+                parts = []
+                for l in labels:
+                    v = row.get(l)
+                    if isinstance(v, (int, float)):
+                        parts.append(f"{v:5.2f}")
+                    else:
+                        parts.append("    —")
+                sections.append(f"    {lbl:5s} " + " ".join(parts))
+    elif isinstance(cm, dict) and cm.get("error"):
+        sections.append(f"  Matriz de correlación: {cm['error']}")
 
     # ── Zonas de Liquidación (proxy) ──
     liq = data.get("liquidation_zones", {})
@@ -528,7 +595,8 @@ def format_data_context(data: dict) -> str:
 
 
 def build_full_prompt(data: dict, prompt_template: str, template_path: str = "",
-                      feedback: str = "") -> str:
+                      feedback: str = "",
+                      now_utc: datetime | None = None) -> str:
     """
     Construye el prompt final combinando:
     1. Instrucción del sistema
@@ -539,7 +607,7 @@ def build_full_prompt(data: dict, prompt_template: str, template_path: str = "",
 
     data_context = format_data_context(data)
 
-    today = datetime.now().strftime("%A, %d de %B de %Y")
+    today = _format_prompt_date(now_utc)
 
     try:
         from config import PROMPT_VERSION

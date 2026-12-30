@@ -11,7 +11,7 @@
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 import requests
 
@@ -69,7 +69,7 @@ def fetch_cot_report() -> dict:
     out = {"source": "CFTC Legacy Futures-Only", "markets": {}}
 
     # Pedimos los últimos ~60 días para tener al menos 2 reportes
-    since = (datetime.utcnow() - timedelta(days=60)).strftime("%Y-%m-%d")
+    since = (datetime.now(timezone.utc) - timedelta(days=60)).strftime("%Y-%m-%d")
 
     for alias, name_variants in COT_MARKETS.items():
         rows = []

@@ -17,6 +17,8 @@ import pandas as pd
 
 logger = logging.getLogger("MarketBrief")
 
+INDICATORS_VERSION = "2.0"
+
 
 # ═══════════════════════════════════════════════════════
 # INDICADORES BASE
@@ -33,15 +35,25 @@ def sma(series: pd.Series, period: int) -> pd.Series:
 
 
 def rsi(series: pd.Series, period: int = 14) -> pd.Series:
-    """Relative Strength Index (Wilder)."""
+    """Relative Strength Index (Wilder).
+
+    Casos límite sin pérdidas (o sin ganancias) en la ventana Wilder:
+      - avg_loss == 0 y avg_gain > 0 -> RSI 100 (racha puramente alcista).
+      - avg_gain == 0 y avg_loss > 0 -> RSI 0 (racha puramente bajista).
+      - ambos 0 -> RSI 50 (sin variación).
+    """
     delta = series.diff()
     gain = delta.where(delta > 0, 0.0)
     loss = -delta.where(delta < 0, 0.0)
     # Wilder smoothing = EMA con alpha = 1/period
     avg_gain = gain.ewm(alpha=1 / period, adjust=False).mean()
     avg_loss = loss.ewm(alpha=1 / period, adjust=False).mean()
-    rs = avg_gain / avg_loss.replace(0, np.nan)
-    return 100 - (100 / (1 + rs))
+    rs = avg_gain / avg_loss
+    out = 100 - (100 / (1 + rs))
+    out = out.where(avg_loss != 0, 100.0)
+    out = out.where(~((avg_gain == 0) & (avg_loss == 0)), 50.0)
+    out = out.where(~((avg_gain == 0) & (avg_loss != 0)), 0.0)
+    return out
 
 
 def macd(series: pd.Series, fast: int = 12, slow: int = 26,
@@ -139,10 +151,49 @@ def _ohlcv_to_df(ohlcv) -> pd.DataFrame:
     return df[["open", "high", "low", "close", "volume"]].astype(float).reset_index(drop=True)
 
 
-def compute_indicators(ohlcv, *, label: str = "") -> dict:
-    """
-    Computa los indicadores clave sobre una serie OHLCV y devuelve
+# ═══════════════════════════════════════════════════════
+# MÉTRICAS AUXILIARES POR TEMPORALIDAD
+# ═══════════════════════════════════════════════════════
+
+# Velas por día para cada temporalidad soportada.
+BARS_PER_DAY = {
+    "1w": 1 / 7,
+    "1d": 1.0,
+    "4h": 6.0,
+    "1h": 24.0,
+    "15m": 96.0,
+}
+
+# Días de trading por año para anualizar volatilidad.
+TRADING_DAYS_PER_YEAR = {
+    "crypto": 365.0,
+    "traditional": 252.0,
+}
+
+
+def _window_bars_30d(timeframe: str) -> int:
+    bpd = BARS_PER_DAY.get(str(timeframe).lower(), 1.0)
+    return max(2, int(round(30.0 * bpd)))
+
+
+def _periods_per_year(timeframe: str, market: str) -> float:
+    tf = str(timeframe).lower()
+    mkt = str(market).lower()
+    days = TRADING_DAYS_PER_YEAR.get(mkt, 252.0)
+    bpd = BARS_PER_DAY.get(tf, 1.0)
+    if tf == "1w":
+        return days / 7.0
+    return days * bpd
+
+
+def compute_indicators(ohlcv, *, label: str = "",
+                       timeframe: str = "1d",
+                       market: str = "traditional") -> dict:
+    """Computa los indicadores clave sobre una serie OHLCV y devuelve
     un dict con valores escalares listos para inyectar en el prompt.
+
+    `timeframe` y `market` se usan para las métricas auxiliares:
+    ventanas de 30 días reales y anualización de volatilidad correcta.
     """
     df = _ohlcv_to_df(ohlcv)
     if len(df) < 30:
@@ -150,43 +201,56 @@ def compute_indicators(ohlcv, *, label: str = "") -> dict:
 
     close = df["close"]
     last = close.iloc[-1]
+    out = {
+        "label": label,
+        "timeframe": str(timeframe).lower(),
+        "market": str(market).lower(),
+        "last_close": round(float(last), 4),
+    }
 
-    out = {"label": label, "last_close": round(float(last), 4)}
+    window_bars = _window_bars_30d(timeframe)
+    has_30d_window = len(close) >= window_bars + 1
 
-    # Volatilidad realizada (30d, anualizada aprox: sqrt(252)*pct daily?)
+    # Volatilidad realizada (30 días reales, anualizada según TF/mercado)
     try:
-        rets = close.pct_change().dropna()
-        if len(rets) >= 30:
-            vol_daily = rets.std()
-            vol_realized = round(float(vol_daily) * 100 * (np.sqrt(252) if len(rets)>=2 else 1), 2)  # %
-            out["vol_realized_30d_pct"] = vol_realized
+        if has_30d_window:
+            closes = close.iloc[-(window_bars + 1):]
+            rets = closes.pct_change().dropna()
+            if len(rets) >= max(2, window_bars // 2):
+                vol_daily = rets.std()
+                if np.isfinite(vol_daily):
+                    ppy = _periods_per_year(timeframe, market)
+                    out["vol_realized_30d_pct"] = round(
+                        float(vol_daily) * 100 * (np.sqrt(ppy) if ppy > 0 else 1), 2)
     except Exception:
         pass
 
-    # Drawdown desde máximo 30d
+    # Drawdown desde máximo en la ventana real de 30 días
     try:
-        window = close.tail(30)
-        if len(window) >= 2:
-            peak = window.cummax()
-            dd = (window - peak) / peak * 100
-            out["max_drawdown_30d_pct"] = round(float(dd.min()), 2)
+        if has_30d_window:
+            window = close.iloc[-window_bars:]
+            if len(window) >= 2:
+                peak = window.cummax()
+                dd = (window - peak) / peak * 100
+                out["max_drawdown_30d_pct"] = round(float(dd.min()), 2)
     except Exception:
         pass
 
-    # Z-score del último close respecto a media/std 30d
+    # Z-score del último close respecto a media/std en la ventana de 30 días
     try:
-        window = close.tail(30)
-        if len(window) >= 5:
-            mu = window.mean()
-            sig = window.std()
-            if sig > 0:
-                z = (window.iloc[-1] - mu) / sig
-                out["z_score_30d"] = round(float(z), 2)
+        if has_30d_window:
+            window = close.iloc[-window_bars:]
+            if len(window) >= 5:
+                mu = window.mean()
+                sig = window.std()
+                if sig > 0:
+                    z = (window.iloc[-1] - mu) / sig
+                    out["z_score_30d"] = round(float(z), 2)
     except Exception:
         pass
 
-    # EMAs
-    for p in (20, 55, 200):
+    # EMAs (incluye EMA10, pedida por el Prompt Maestro)
+    for p in (10, 20, 55, 200):
         if len(df) >= p:
             v = ema(close, p).iloc[-1]
             v = float(v)
@@ -221,10 +285,11 @@ def compute_indicators(ohlcv, *, label: str = "") -> dict:
     out["macd_signal"] = round(float(signal_v), 4) if signal_v is not None and not np.isnan(signal_v) else None
     out["macd_hist"] = round(float(hist_v), 4) if hist_v is not None and not np.isnan(hist_v) else None
     if macd_v is not None and signal_v is not None and hist_v is not None and not np.isnan(hist_v):
+        prev_hist = m["hist"].iloc[-2] if len(m["hist"]) > 1 else hist_v
         out["macd_state"] = (
-            "alcista expandiendo" if macd_v > signal_v and hist_v > 0 and hist_v > m["hist"].iloc[-2]
+            "alcista expandiendo" if macd_v > signal_v and hist_v > 0 and hist_v > prev_hist
             else "alcista contrayendo" if macd_v > signal_v
-            else "bajista expandiendo" if hist_v < 0 and hist_v < m["hist"].iloc[-2]
+            else "bajista expandiendo" if hist_v < 0 and hist_v < prev_hist
             else "bajista contrayendo"
         )
     else:

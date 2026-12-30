@@ -21,7 +21,7 @@ import sys
 import os
 import logging
 import argparse
-from datetime import datetime
+from datetime import datetime, timezone
 
 # ═══════════════════════════════════════════════════════
 # SETUP DE LOGGING
@@ -38,7 +38,7 @@ def setup_logging():
 
     log_file = os.path.join(
         LOGS_DIR,
-        f"brief_{datetime.now().strftime('%Y-%m-%d_%H%M%S')}.log"
+        f"brief_{datetime.now(timezone.utc).strftime('%Y-%m-%d_%H%M%S')}Z.log"
     )
 
     logging.basicConfig(
@@ -107,6 +107,10 @@ def main():
     )
     args = parser.parse_args()
 
+    # Instante fijo de la corrida: sesión, fechas, sidecar, logbook y entrega
+    # usan el mismo reloj aunque la corrida cruce medianoche/DST.
+    run_utc = datetime.now(timezone.utc)
+
     # Setup
     logger = setup_logging()
 
@@ -141,7 +145,7 @@ def main():
         logger.error(f"✗ Error recolectando datos: {e}")
         logger.info("Continuando con datos parciales...")
         market_data = {
-            "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            "timestamp": run_utc.strftime("%Y-%m-%dT%H:%M:%SZ"),
             "traditional_markets": {},
             "crypto_derivatives": {},
             "fear_greed_index": {"value": "N/A"},
@@ -182,7 +186,7 @@ def main():
 
     full_prompt = build_full_prompt(
         market_data, prompt_template, chosen_template_path,
-        feedback=perf_feedback)
+        feedback=perf_feedback, now_utc=run_utc)
     system_prompt = get_system_prompt(chosen_template_path)
 
     logger.info(f"Prompt construido ({len(full_prompt)} caracteres)")
@@ -302,15 +306,22 @@ def main():
             market_data,
             prompt_version=getattr(config, "PROMPT_VERSION", "unknown"),
             ai_model=used_provider,
+            now_utc=run_utc,
         )
         is_synthetic = True
 
+    market_snapshot = None
     try:
         from modules.decision_engine import apply_decision_engine
+        from modules.logbook import build_market_snapshot
+        market_snapshot = build_market_snapshot(market_data)
         structured, dec_corrections = apply_decision_engine(
             structured,
             ai_label=ai_label,
             prompt_version=getattr(config, "PROMPT_VERSION", ""),
+            now=run_utc,
+            snapshot=market_snapshot,
+            data_quality=market_data.get("data_quality"),
         )
         for c in dec_corrections:
             logger.warning(f"  [decision_engine] {c}")
@@ -323,9 +334,10 @@ def main():
 
     logbook_error: Exception | None = None
     try:
-        sidecar = save_json_sidecar(config.OUTPUT_DIR, structured)
+        sidecar = save_json_sidecar(
+            config.OUTPUT_DIR, structured, now_utc=run_utc)
         logger.info(f"  JSON sidecar: {sidecar}")
-        snapshot = build_market_snapshot(market_data)
+        snapshot = market_snapshot or build_market_snapshot(market_data)
         features = build_feature_snapshot(market_data, structured)
         calls_path = append_call(
             config.OUTPUT_DIR,
@@ -339,6 +351,7 @@ def main():
             },
             synthetic=is_synthetic,
             features=features,
+            now_utc=run_utc,
         )
         flag = " (synthetic)" if is_synthetic else ""
         logger.info(f"  Logbook{flag}: {calls_path} "
@@ -372,6 +385,7 @@ def main():
         "prompt_version": getattr(config, "PROMPT_VERSION", ""),
         "structured": structured,
         "perf": _load_perf(config.OUTPUT_DIR),
+        "run_utc": run_utc,
     }
 
     results = deliver_brief(brief_text, delivery_method, delivery_config)

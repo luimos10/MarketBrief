@@ -74,6 +74,7 @@ def append_call(
     metadata: dict,
     synthetic: bool = False,
     features: dict | None = None,
+    now_utc: datetime | None = None,
 ) -> str:
     """
     Agrega una entrada al logbook `output/calls.jsonl`.
@@ -88,19 +89,48 @@ def append_call(
             poder filtrar/comparar luego.
         features: vector compacto por activo al momento del call
             (indicadores + geometría de niveles) para análisis posterior.
+        now_utc: instante fijo de la corrida (sesión fijada al inicio).
     """
     os.makedirs(output_dir, exist_ok=True)
     path = os.path.join(output_dir, "calls.jsonl")
 
-    now = datetime.now(timezone.utc)
+    now = now_utc or datetime.now(timezone.utc)
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=timezone.utc)
+    now = now.astimezone(timezone.utc)
+    try:
+        from modules.indicators import INDICATORS_VERSION
+    except Exception:
+        INDICATORS_VERSION = "unknown"
+    try:
+        from modules.bias_engine import BIAS_VERSION
+    except Exception:
+        BIAS_VERSION = "unknown"
+    try:
+        from modules.decision_engine import DECISION_ENGINE_VERSION
+    except Exception:
+        DECISION_ENGINE_VERSION = "unknown"
     entry = {
         "call_id": uuid.uuid4().hex[:16],
         "schema_version": SCHEMA_VERSION,
         "timestamp": now.strftime("%Y-%m-%dT%H:%M:%S.%fZ"),
-        "session": session_slug(),
+        "session": session_slug(now),
         "ai_label": metadata.get("ai_label"),
         "prompt_version": metadata.get("prompt_version"),
         "prompt_schema_version": metadata.get("prompt_schema_version"),
+        "indicator_version": metadata.get(
+            "indicator_version", INDICATORS_VERSION),
+        "bias_version": metadata.get("bias_version", BIAS_VERSION),
+        "decision_engine_version": metadata.get(
+            "decision_engine_version", DECISION_ENGINE_VERSION),
+        "versions": {
+            "indicators": metadata.get("indicator_version", INDICATORS_VERSION),
+            "bias_engine": metadata.get("bias_version", BIAS_VERSION),
+            "decision_engine": metadata.get(
+                "decision_engine_version", DECISION_ENGINE_VERSION),
+            "prompt": metadata.get("prompt_version"),
+            "prompt_schema": metadata.get("prompt_schema_version"),
+        },
         "structured": structured,
         "snapshot": market_snapshot,
         "features": features or {},
@@ -472,7 +502,8 @@ def _bias_to_entry(b: dict | None, precio: float) -> dict:
 
 
 def build_synthetic_structured(market_data: dict, prompt_version: str,
-                               ai_model: str) -> dict:
+                               ai_model: str,
+                               now_utc: datetime | None = None) -> dict:
     """
     Sintetiza un JSON mínimo cuando el LLM no produjo el bloque ```json```.
     Usa los bias_scores y precios snapshot que ya tenemos calculados.
@@ -481,8 +512,6 @@ def build_synthetic_structured(market_data: dict, prompt_version: str,
     Schema v1.4: { principales: {BTC,SP500,NASDAQ,GOLD,OIL},
                    macro_context: {DXY,VIX,US10Y} }
     """
-    from datetime import date
-
     snapshot = build_market_snapshot(market_data)
     prices = snapshot.get("prices", {})
     bias_root = market_data.get("bias_scores", {})
@@ -550,9 +579,11 @@ def build_synthetic_structured(market_data: dict, prompt_version: str,
             if alias not in assets:
                 assets[alias] = _empty_asset_entry(alias)
 
+    from modules.session import session_snapshot
+
     return {
         "report": {
-            "date": date.today().isoformat(),
+            "date": session_snapshot(now_utc).get("date").isoformat(),
             "analysis_time": "",
             "timezone": "America/New_York",
             "market_bias": sesgo_global,
@@ -582,12 +613,13 @@ def build_synthetic_structured(market_data: dict, prompt_version: str,
 
 
 def save_json_sidecar(output_dir: str, structured: dict,
-                      session: str | None = None) -> str:
+                      session: str | None = None,
+                      now_utc: datetime | None = None) -> str:
     """Guarda el JSON estructurado con fecha y sesión (no se sobrescribe)."""
     from modules.session import dated_name
 
     os.makedirs(output_dir, exist_ok=True)
-    fname = dated_name("brief", "json")
+    fname = dated_name("brief", "json", now_utc=now_utc)
     path = os.path.join(output_dir, fname)
     with open(path, "w", encoding="utf-8") as f:
         json.dump(structured, f, indent=2, default=str, ensure_ascii=False)
@@ -714,6 +746,11 @@ def build_feature_snapshot(market_data: dict, structured: dict | None) -> dict:
         b = (bias_root.get(cat) or {}).get(internal) if cat else None
         if isinstance(b, dict) and "score" in b:
             f["bias_score"] = int(b["score"])
+            f["engine_bias_score"] = int(b["score"])
+        if d.get("llm_bias") is not None:
+            f["llm_bias"] = d.get("llm_bias")
+        elif d.get("bias") is not None:
+            f["llm_bias"] = d.get("bias")
 
         entry = _flt(d.get("entry"))
         entry_low = _flt(d.get("entry_low"))

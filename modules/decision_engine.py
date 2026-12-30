@@ -26,6 +26,89 @@ from modules.validation import levels_valid, normalize_probability
 
 MAIN_ASSETS = ("BTC", "SP500", "NASDAQ", "GOLD", "OIL")
 RR_TOL = 0.05
+DECISION_ENGINE_VERSION = "1.1"
+# Tolerancia para validar el precio cotizado por el LLM contra el snapshot.
+SNAPSHOT_PRICE_TOL = 0.005  # ±0.5 %
+ASSET_INTERNAL = {
+    "BTC": "BTCUSDT", "ETH": "ETHUSDT", "SOL": "SOLUSDT",
+    "SP500": "S&P 500 (ES)", "NASDAQ": "Nasdaq 100 (NQ)",
+    "GOLD": "Gold (XAUUSD)", "SILVER": "Silver (XAGUSD)",
+    "OIL": "Crude Oil (WTI)", "DXY": "DXY", "VIX": "VIX",
+    "US10Y": "US10Y", "US02Y": "US02Y",
+    "XRP": "XRPUSDT", "BRENT": "Brent (BZ)", "DOW": "Dow Jones (DJI)",
+}
+
+
+def _snapshot_price(snapshot: dict | None, name: str) -> float | None:
+    """Busca el precio snapshot por alias o por clave interna."""
+    if not isinstance(snapshot, dict):
+        return None
+    prices = snapshot.get("prices") or {}
+    if not isinstance(prices, dict):
+        return None
+    for key in (name, ASSET_INTERNAL.get(name)):
+        if key and key in prices:
+            val = _f(prices.get(key))
+            if val is not None and val > 0:
+                return val
+    return None
+
+
+def _snapshot_engine_bias(snapshot: dict | None, name: str):
+    if not isinstance(snapshot, dict):
+        return None
+    bias = snapshot.get("bias") or {}
+    if not isinstance(bias, dict):
+        return None
+    for key in (name, ASSET_INTERNAL.get(name)):
+        if key and key in bias:
+            val = _f(bias.get(key))
+            if val is not None:
+                return int(round(val))
+    return None
+
+
+def _validate_price_against_snapshot(d: dict, name: str,
+                                      snapshot: dict | None,
+                                      corrections: list[str]) -> None:
+    """Valida `price` (o `nivel`/`precio_referencia` legacy) vs snapshot ±0.5%."""
+    snap_price = _snapshot_price(snapshot, name)
+    declared = _f(d.get("price"))
+    if declared is None:
+        declared = _f(d.get("nivel"))
+    if declared is None:
+        declared = _f(d.get("precio_referencia"))
+    if snap_price is None:
+        if declared is not None:
+            d["price"] = declared
+            d.setdefault("price_source", "llm")
+        return
+    if declared is None:
+        d["price"] = snap_price
+        d["price_source"] = "snapshot"
+        return
+    diff = abs(declared - snap_price) / snap_price
+    if diff > SNAPSHOT_PRICE_TOL:
+        corrections.append(
+            f"{name}: price {declared} → {snap_price} "
+            f"({diff * 100:.2f}% vs snapshot > ±0.5%)")
+        d["price_llm"] = declared
+        d["price"] = snap_price
+        d["price_source"] = "snapshot"
+    else:
+        d["price"] = declared
+        d["price_source"] = "llm_validated"
+
+
+def _separate_bias_fields(d: dict, name: str, snapshot: dict | None) -> None:
+    """Conserva el bias del LLM y agrega el del motor (`engine_bias_score`)."""
+    if "llm_bias" not in d:
+        d["llm_bias"] = d.get("bias")
+    engine_bias = _snapshot_engine_bias(snapshot, name)
+    if engine_bias is not None:
+        d["engine_bias_score"] = engine_bias
+    else:
+        d.setdefault("engine_bias_score", None)
 
 _DECISION_ALIASES = {
     "LONG": "LONG", "BUY": "LONG", "COMPRA": "LONG",
@@ -187,8 +270,16 @@ def _aggregate(assets: dict, corrections: list[str],
 
 def apply_decision_engine(structured: dict | None, ai_label: str | None = None,
                           prompt_version: str | None = None,
-                          now: datetime | None = None) -> tuple[dict | None, list[str]]:
-    """Aplica el motor determinista in-place. Devuelve (structured, correcciones)."""
+                          now: datetime | None = None,
+                          *, snapshot: dict | None = None,
+                          data_quality: dict | None = None
+                          ) -> tuple[dict | None, list[str]]:
+    """Aplica el motor determinista in-place. Devuelve (structured, correcciones).
+
+    `snapshot` (logbook.build_market_snapshot) aporta precios/bias del motor
+    para validar `price` ±0.5% y separar `llm_bias` vs `engine_bias_score`.
+    `data_quality` (modules.data_quality) fuerza NO TRADE si falta dato crítico.
+    """
     if not structured or not isinstance(structured, dict):
         return structured, []
     assets = structured.get("assets")
@@ -196,6 +287,19 @@ def apply_decision_engine(structured: dict | None, ai_label: str | None = None,
         return structured, []
 
     corrections: list[str] = []
+    qc_assets = (data_quality or {}).get("assets") or {}
+    qc_global_no_trade = bool((data_quality or {}).get("global_no_trade"))
+    qc_critical = (data_quality or {}).get("critical_missing") or []
+    if isinstance(data_quality, dict) and data_quality:
+        structured["data_quality"] = {
+            "status": data_quality.get("status"),
+            "global_no_trade": qc_global_no_trade,
+            "no_trade_reason": data_quality.get("no_trade_reason", ""),
+            "critical_missing": qc_critical,
+            "issue_codes": [i.get("code") for i in
+                            (data_quality.get("issues") or [])
+                            if isinstance(i, dict)],
+        }
 
     # ── report: fecha ISO y modelo real ──
     report = structured.get("report")
@@ -230,6 +334,25 @@ def apply_decision_engine(structured: dict | None, ai_label: str | None = None,
         if raw_dec is not None and dec != str(raw_dec).strip().upper():
             corrections.append(f"{name}: decision '{raw_dec}' → '{dec}'")
         if dec is not None:
+            d["decision"] = dec
+        _validate_price_against_snapshot(d, name, snapshot, corrections)
+        _separate_bias_fields(d, name, snapshot)
+        qa = qc_assets.get(name) if isinstance(qc_assets, dict) else None
+        if isinstance(qa, dict):
+            d["data_quality_status"] = qa.get("status")
+            if qa.get("missing_critical"):
+                d["data_available"] = False
+                if dec != "NO TRADE":
+                    corrections.append(
+                        f"{name}: decision {dec or raw_dec} → NO TRADE "
+                        f"(QC: falta dato crítico)")
+                dec = "NO TRADE"
+                d["decision"] = dec
+        if qc_global_no_trade and dec in ("LONG", "SHORT"):
+            corrections.append(
+                f"{name}: decision {dec} → NO TRADE "
+                f"(QC: {data_quality.get('no_trade_reason', 'dato crítico')})")
+            dec = "NO TRADE"
             d["decision"] = dec
         if d.get("data_available") is False and dec in ("LONG", "SHORT"):
             corrections.append(
@@ -306,6 +429,22 @@ def apply_decision_engine(structured: dict | None, ai_label: str | None = None,
     if not isinstance(best, dict):
         best = {}
         structured["best_setup"] = best
+    if qc_global_no_trade and best:
+        corrections.append(
+            "best_setup → vacío (QC: falta dato crítico; NO TRADE)")
+        best.clear()
+    best_asset = best.get("asset") if isinstance(best, dict) else None
+    if best_asset:
+        qa_best = qc_assets.get(best_asset) if isinstance(qc_assets, dict) else None
+        ref_best = assets.get(best_asset)
+        if ((isinstance(qa_best, dict) and qa_best.get("missing_critical"))
+                or (isinstance(ref_best, dict)
+                    and normalize_decision(ref_best.get("decision"))
+                    not in ("LONG", "SHORT"))):
+            corrections.append(
+                f"best_setup {best_asset} → vacío "
+                "(activo sin decisión operativa / dato crítico)")
+            best.clear()
 
     def _best_has_setup(b: dict) -> bool:
         return bool(
