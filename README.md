@@ -269,7 +269,7 @@ Tiempo total típico: **10-15s en cold cache, <1s en warm cache.**
 MarketBrief/
 ├── brief.py                       # Orquestador principal (CLI entry)
 ├── config.py                      # Variables, símbolos, paths, timezone
-├── evaluate_calls.py              # CLI del evaluador (decisión + niveles + R; EVAL_VERSION=4)
+├── evaluate_calls.py              # CLI del evaluador (decisión + niveles + R; EVAL_VERSION=5)
 ├── prompt_template.txt            # Template legacy v1 (A/B)
 ├── prompt_template_v2.txt         # Template legacy v2 (A/B, deprecado)
 ├── Prompt Maestro — Daily Market Intelligence & Trading Opportunities.md  # Default v2.0
@@ -536,7 +536,7 @@ Cada brief genera una entrada en `output/calls.jsonl` con:
 - `synthetic` (si el JSON fue sintetizado por el fallback)
 - `evaluated` (lo marca el evaluador; `false` hasta entonces)
 
-### Evaluador v4 (`evaluate_calls.py` + `modules/evaluator.py`; `EVAL_VERSION = 4`)
+### Evaluador v5 (`evaluate_calls.py` + `modules/evaluator.py`; `EVAL_VERSION = 5`)
 
 Mide la **decisión operativa** (`LONG`/`SHORT`) al cierre de un horizonte fijo
 (`call_ts + horizon`), no el movimiento "alguna vez después". El sesgo
@@ -544,6 +544,20 @@ Mide la **decisión operativa** (`LONG`/`SHORT`) al cierre de un horizonte fijo
 
 - `complete=false` (ventana aún abierta) → no se puntúa.
 - `WAIT`/`NO TRADE` no son calls operables → skip (no inflan el hit rate).
+- **Clasificación direccional (v5, vigente desde 2026-12-30):** con
+  `band = threshold + cost`, cada call LONG/SHORT con ventana completa guarda
+  `direction_result`:
+  - LONG: `win` si `move > +band`, `loss` si `move < -band`, `flat` si no.
+  - SHORT: `win` si `move < -band`, `loss` si `move > +band`, `flat` si no.
+  - Se guardan `band` y `move_raw` (sin redondear). `hit` queda como alias
+    legacy (`True` solo en `win`).
+  - **Universos:** `direction_all` incluye todos los calls accionables con
+    ventana completa (incluido `no_fill`); `direction_filled` es el hit rate
+    principal y solo cuenta operaciones con `filled=true` (excluye `no_fill`).
+    Cada universo reporta `win`, `loss`, `flat`, `n`, tasas sobre `n` y
+    `win_rate_non_flat = win/(win+loss)`.
+  - El payload legacy (`overall`, buckets) se conserva para compatibilidad del
+    HTML hasta E3b; la consola ya usa los nuevos universos.
 - Ejecución de niveles con fill obligatorio (la vela solapa `entry` o la zona
   `[entry_low, entry_high]`). En cada vela el stop se comprueba antes que el
   TP: si ambos se tocan, gana el stop (criterio conservador). El primer TP
@@ -601,8 +615,9 @@ Output (consola):
 
 ```
 RESULTADO ACUMULADO (decisión operativa al cierre del horizonte)
-  eval_version activa: 3 (N filas; disponibles: {'2': X, '3': Y})
-  Total: hit=  6 miss= 12 skip= 26  →  33.3%
+  eval_version activa: 5 (N filas; disponibles: {'2': X, '3': Y, '4': Z, '5': W})
+  Dirección filled (sin no_fill): win= 1 loss= 1 flat= 1 n= 3 | win=33.3% loss=33.3% flat=33.3% (win non-flat=50.0%)
+  Dirección todos (incl. no_fill): win= 1 loss= 2 flat= 1 n= 4 | win=25.0% loss=50.0% flat=25.0% (win non-flat=33.3%)
   Calibración: 56.7% declarada vs 33.3% real · Brier=0.255 (n=3)
   Sesgo (informativo): hit= 10 miss= 32 skip=  2  →  23.8%
   Ejecución: tp1=1 tp2=0 stop=2 no_fill=10 pending=0 none=3
@@ -614,9 +629,16 @@ POR ACTIVO / POR PROMPT VERSION / POR SESIÓN / POR EVAL VERSION
 
 ### Criterio de hit/miss (decisión)
 
-- `LONG` → hit si `move > threshold + cost` del activo.
-- `SHORT` → hit si `move < -(threshold + cost)`.
-- `WAIT`/`NO TRADE`/`UNKNOWN` → skip ("sin decisión operativa").
+- `band = threshold + cost` del activo (`ASSET_EVAL_CONFIG` en
+  `modules/evaluator.py`).
+- `direction_result` (v5):
+  - `LONG`: `win` si `move > +band`; `loss` si `move < -band`; `flat` en el resto.
+  - `SHORT`: `win` si `move < -band`; `loss` si `move > +band`; `flat` en el resto.
+- `hit` legacy: `True` solo en `win`; `False` en `loss`/`flat`; `None` en
+  `WAIT`/`NO TRADE`/sin movimiento.
+- Universos: `direction_filled` (solo operaciones con fill; hit rate principal)
+  y `direction_all` (todas las decisiones accionables con ventana completa,
+  incluye `no_fill`, como referencia).
 - Umbrales/costos por activo en `ASSET_EVAL_CONFIG` (`modules/evaluator.py`).
 
 ### Criterio de ejecución de niveles
@@ -624,10 +646,10 @@ POR ACTIVO / POR PROMPT VERSION / POR SESIÓN / POR EVAL VERSION
 - La dirección se toma de `decision` (legacy: inferida de entry/stop, o del
   setup+sesgo al normalizar).
 - Fill obligatorio: la vela debe operar el `entry` (o solapar la zona de
-  entrada); si nunca lo toca → `no_fill`, sin `r_realized`. ⚠️ Comportamiento
-  actual: el `hit` direccional al horizonte se calcula para toda decisión
-  `LONG`/`SHORT` aunque resulte `no_fill`; separar dirección de ejecución y
-  retirar `no_fill` del hit rate está pendiente en Fase 1.
+  entrada); si nunca lo toca → `outcome="no_fill"`, `filled=false`, sin
+  `r_realized`. Desde v5, `no_fill` queda fuera de `direction_filled` (hit rate
+  principal) pero se conserva en `direction_all` para ver si la dirección
+  acertó aunque la entrada no se llenara.
 - Conservador: si stop y TP tocan la misma vela, gana el stop (se comprueba
   primero).
 - `r_realized` = R:R al primer TP alcanzado (sin runner) − `cost_r`.
@@ -920,6 +942,7 @@ Remove-Item -Recurse -Force .\.cache
 | Hecho | Fase 10 (P2 parcial): HTML del brief escapa markup crudo de la IA (anti-XSS + `</script>` en payloads), correlación sobre retornos diarios recientes truncados a 15 (sin alineación por fecha ni ventana 90d; ver `docs/FORMULAS.md`), reuso del historial diario 2y de yfinance (sin doble descarga), volumen diario parcial marcado (`vela_diaria_parcial` + ratio aparte), bias engine con pesos adaptativos por ADX y sin dilución por datos ausentes (F&G solo crypto) |
 | Hecho | Fase 11: fallback multi-proveedor OpenRouter/Groq (OpenAI-compatible, `nvidia/nemotron-3-ultra-550b-a55b:free` / `llama-3.3-70b-versatile` / `meta-models/muse-spark-open`, retry y conmutación 403/404) |
 | Hecho | Fase 12 (medición): separación estricta por `eval_version` (`perf.json`, feedback, merge/write-back, `--compare` solo lectura) y evaluador v4 (cierre a mercado al horizonte de operaciones llenadas que no tocan stop ni TP) |
+| Hecho | Fase 13 (medición): evaluador v5 — clasificación direccional win/loss/flat con banda simétrica (`direction_result`, `move_raw`, `band`) y universos `direction_all` / `direction_filled` (hit rate principal sin `no_fill`) |
 | Pendiente | Alertas intradía (re-runs cada 30 min con bias score delta > threshold) |
 | Pendiente | Análisis de cohortes por modelo IA (hit rate por proveedor/modelo en el dashboard) |
 

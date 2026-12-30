@@ -34,7 +34,9 @@ logger = logging.getLogger("MarketBrief")
 
 # v4 (2026-12-30): las operaciones llenadas que no tocan stop ni TP se cierran
 # a mercado al final del horizonte (outcome="none", exit_reason="horizon_close").
-EVAL_VERSION = 4
+# v5 (2026-12-30): clasificación direccional win/loss/flat con banda simétrica
+# (direction_result) y universos direction_all / direction_filled.
+EVAL_VERSION = 5
 
 # Config por activo: ticker de historia, umbral direccional (% relativo) y
 # costo round-trip asumido (% del precio). Los umbrales reflejan la vol
@@ -318,6 +320,27 @@ def _rr(entry: float, stop: float, tp: float | None) -> float | None:
     return reward / risk
 
 
+def _classify_direction(direction: str | None, move: float,
+                        band: float) -> str | None:
+    """Clasifica el movimiento neto de un call direccional en win/loss/flat.
+
+    `band = threshold + cost` (misma banda simétrica que el hit legacy).
+    """
+    if direction == "LONG":
+        if move > band:
+            return "win"
+        if move < -band:
+            return "loss"
+        return "flat"
+    if direction == "SHORT":
+        if move < -band:
+            return "win"
+        if move > band:
+            return "loss"
+        return "flat"
+    return None
+
+
 # ═══════════════════════════════════════════════════════
 # EVALUACIÓN DE UN CALL
 # ═══════════════════════════════════════════════════════
@@ -337,6 +360,7 @@ def evaluate_asset_call(asset: str, call: dict, snapshot_price: float | None,
         threshold = float(cfg.get("threshold_pct", DEFAULT_THRESHOLD_PCT))
         cost = float(cfg.get("cost_pct", DEFAULT_COST_PCT))
         max_move = float(cfg.get("max_move_pct", 50.0))
+    band = threshold + cost
 
     raw_bias = call.get("bias")
     if raw_bias is None:
@@ -366,7 +390,11 @@ def evaluate_asset_call(asset: str, call: dict, snapshot_price: float | None,
         "unit": unit,
         "threshold": threshold,
         "cost": cost,
+        "band": band,
         "hit": None,
+        "direction_result": None,
+        "move_raw": None,
+        "filled": False,
         "bias_hit": None,
         "reason": None,
     }
@@ -395,6 +423,7 @@ def evaluate_asset_call(asset: str, call: dict, snapshot_price: float | None,
             move = (exit_price - snapshot_price) / snapshot_price * 100
 
         result["exit_price"] = exit_price
+        result["move_raw"] = move
         if unit == "pp":
             result["move_pp"] = round(move, 3)
         else:
@@ -414,13 +443,13 @@ def evaluate_asset_call(asset: str, call: dict, snapshot_price: float | None,
         elif bias == "neutral":
             result["bias_hit"] = abs(move) <= threshold
 
-        # Decisión: sólo LONG/SHORT son calls operables. El costo se exige
-        # como colchón adicional para no contar como acierto un movimiento
-        # que no cubre fricción.
-        if direction == "LONG":
-            result["hit"] = move > threshold + cost
-        elif direction == "SHORT":
-            result["hit"] = move < -(threshold + cost)
+        # Decisión: sólo LONG/SHORT son calls operables. `direction_result`
+        # separa win/loss/flat con la banda simétrica `threshold + cost`.
+        # `hit` se conserva como alias legacy (True solo en win).
+        if direction in ("LONG", "SHORT"):
+            dr = _classify_direction(direction, move, band)
+            result["direction_result"] = dr
+            result["hit"] = dr == "win"
         elif complete:
             result["reason"] = "sin decisión operativa (WAIT/NO TRADE)"
     elif complete and result["reason"] is None:
@@ -651,6 +680,51 @@ def _rate(stats: dict) -> float | None:
     return round(stats["hit"] / total * 100, 1) if total else None
 
 
+def _direction_stats(outcomes: list[str]) -> dict:
+    """Cuenta win/loss/flat y tasas sobre n = win + loss + flat."""
+    win = outcomes.count("win")
+    loss = outcomes.count("loss")
+    flat = outcomes.count("flat")
+    n = win + loss + flat
+
+    def _pct(num: int, den: int) -> float | None:
+        return round(num / den * 100, 1) if den else None
+
+    return {
+        "win": win,
+        "loss": loss,
+        "flat": flat,
+        "n": n,
+        "win_rate": _pct(win, n),
+        "loss_rate": _pct(loss, n),
+        "flat_rate": _pct(flat, n),
+        "win_rate_non_flat": _pct(win, win + loss),
+    }
+
+
+def _row_direction_outcome(r: dict) -> str | None:
+    """Dirección efectiva de una fila; fallback legacy para filas v2-v4."""
+    dr = r.get("direction_result")
+    if dr in ("win", "loss", "flat"):
+        return dr
+    hit = r.get("hit")
+    if hit is True:
+        return "win"
+    if hit is False:
+        return "loss"
+    return None
+
+
+def _is_filled_row(r: dict) -> bool:
+    """True si la operación tuvo fill (v5 explícito; legacy por outcome)."""
+    filled = r.get("filled")
+    if filled is True:
+        return True
+    if filled is False:
+        return False
+    return r.get("outcome") in ("tp1", "tp2", "stop", "none")
+
+
 def _normalize_probability(value) -> float | None:
     p = _to_float(value)
     if p is None:
@@ -751,6 +825,10 @@ def _aggregate_perf_rows(results: list[dict], by_version: bool = True) -> dict:
     r_values = []
     probs = []
     brier_terms = []
+    direction_all_outcomes: list[str] = []
+    direction_filled_outcomes: list[str] = []
+    asset_direction_all = defaultdict(list)
+    asset_direction_filled = defaultdict(list)
 
     for r in results:
         if not isinstance(r, dict):
@@ -759,6 +837,14 @@ def _aggregate_perf_rows(results: list[dict], by_version: bool = True) -> dict:
         version = r.get("prompt_version") or "unknown"
         session = r.get("session") or "unknown"
         decision = r.get("decision") or "UNKNOWN"
+
+        dr = _row_direction_outcome(r)
+        if dr is not None:
+            direction_all_outcomes.append(dr)
+            asset_direction_all[asset].append(dr)
+            if _is_filled_row(r):
+                direction_filled_outcomes.append(dr)
+                asset_direction_filled[asset].append(dr)
 
         _add(overall, r.get("hit"))
         _add(bias_overall, r.get("bias_hit"))
@@ -814,6 +900,10 @@ def _aggregate_perf_rows(results: list[dict], by_version: bool = True) -> dict:
             ex["r_mean"] = round(sum(rs) / len(rs), 3) if rs else None
             ex["n_r"] = len(rs)
             stats["execution"] = ex
+        stats["direction_all"] = _direction_stats(
+            asset_direction_all.get(asset, []))
+        stats["direction_filled"] = _direction_stats(
+            asset_direction_filled.get(asset, []))
         asset_payload[asset] = stats
 
     execution["r_sum"] = round(sum(r_values), 2) if r_values else None
@@ -828,6 +918,8 @@ def _aggregate_perf_rows(results: list[dict], by_version: bool = True) -> dict:
     return {
         "overall": overall,
         "bias": bias_overall,
+        "direction_all": _direction_stats(direction_all_outcomes),
+        "direction_filled": _direction_stats(direction_filled_outcomes),
         "by_asset": asset_payload,
         "by_version": _buckets(by_prompt_version) if by_version else {},
         "by_session": _buckets(by_session),
@@ -883,6 +975,8 @@ def build_perf_payload(results: list[dict], by_version: bool = True,
             "rows": len(version_rows),
             "overall": version_agg["overall"],
             "bias": version_agg["bias"],
+            "direction_all": version_agg["direction_all"],
+            "direction_filled": version_agg["direction_filled"],
             "execution": version_agg["execution"],
         }
     aggregated["by_eval_version"] = breakdown
