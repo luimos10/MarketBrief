@@ -1202,16 +1202,60 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         if (!host) return;
         var ov = p.overall || {{}};
         var ex = p.execution || {{}};
-        var total = (ov.hit || 0) + (ov.miss || 0);
-        var rate = total > 0 ? ((ov.hit || 0) / total * 100) : null;
-        var rmean = (ex.r_mean != null) ? ex.r_mean + 'R' : 'n/a';
+        var dirF = p.direction_filled || null;
+        var dirA = p.direction_all || null;
+        var hasDir = !!(dirF && typeof dirF.n === 'number');
+        function pct(v) {{ return (v === null || v === undefined) ? 'n/a' : Number(v).toFixed(1) + '%'; }}
+        function fmtDirRow(st) {{
+            if (!st || !st.n) return 'sin datos';
+            var ci = st.win_ci95 ? (' · IC95 ' + Number(st.win_ci95[0]).toFixed(1) + '–' + Number(st.win_ci95[1]).toFixed(1) + '%') : '';
+            var flag = st.sample_insufficient ? ' · ⚠ muestra insuficiente (n<30)' : '';
+            return 'win ' + pct(st.win_rate) + ' · loss ' + pct(st.loss_rate) + ' · flat ' + pct(st.flat_rate) +
+                ' · n=' + st.n + ci + ' (win no-flat ' + pct(st.win_rate_non_flat) + ')' + flag;
+        }}
+        function baselineTable(st, title) {{
+            if (!st || !st.n) return '';
+            var bl = st.baselines || {{}};
+            var rows = [
+                ['Sistema', st],
+                ['Siempre LONG', bl.always_long],
+                ['Dirección previa', bl.previous_direction],
+                ['Azar (analítico)', bl.random]
+            ];
+            var h = '<div class="perf-summary sub"><strong>' + title + '</strong></div>' +
+                '<div class="perf-table-scroll"><table class="perf-table"><thead><tr>' +
+                '<th>Base</th><th>Win</th><th>Loss</th><th>Flat</th><th>n</th>' +
+                '<th>Win rate</th><th>IC95</th></tr></thead><tbody>';
+            for (var i = 0; i < rows.length; i++) {{
+                var label = rows[i][0];
+                var r = rows[i][1];
+                if (!r) continue;
+                var ci = r.win_ci95 ? (r.win_ci95[0] + '%–' + r.win_ci95[1] + '%') : '—';
+                var insuff = r.sample_insufficient ? ' <span style="color:var(--warning-strong)">⚠ n&lt;30</span>' : '';
+                h += '<tr><td>' + label + '</td><td>' + r.win + '</td><td>' + r.loss + '</td><td>' +
+                     r.flat + '</td><td>' + r.n + insuff + '</td><td>' + pct(r.win_rate) +
+                     '</td><td>' + ci + '</td></tr>';
+            }}
+            h += '</tbody></table></div>';
+            return h;
+        }}
 
+        var rmean = (ex.r_mean != null) ? ex.r_mean + 'R' : 'n/a';
         var html = '';
         html += '<div class="dashboard-title">Rendimiento Histórico (evaluado)</div>';
 
         var kpis = '';
-        kpis += kpi('Hit rate decisión', rate === null ? 'n/a' : rate.toFixed(1) + '%',
-                    (ov.hit || 0) + ' hit / ' + (ov.miss || 0) + ' miss / ' + (ov.skip || 0) + ' skip');
+        if (hasDir) {{
+            var ciTxt = dirF.win_ci95 ? (' · IC95 ' + dirF.win_ci95[0] + '%–' + dirF.win_ci95[1] + '%') : '';
+            var flag = dirF.sample_insufficient ? ' · ⚠ muestra insuficiente' : '';
+            kpis += kpi('Win rate (fills)', pct(dirF.win_rate),
+                        'win ' + dirF.win + ' · loss ' + dirF.loss + ' · flat ' + dirF.flat + ' · n=' + dirF.n + ciTxt + flag);
+        }} else {{
+            var total = (ov.hit || 0) + (ov.miss || 0);
+            var rate = total > 0 ? ((ov.hit || 0) / total * 100) : null;
+            kpis += kpi('Hit rate decisión', rate === null ? 'n/a' : rate.toFixed(1) + '%',
+                        (ov.hit || 0) + ' hit / ' + (ov.miss || 0) + ' miss / ' + (ov.skip || 0) + ' skip');
+        }}
         kpis += kpi('R medio', rmean, 'n=' + (ex.n_r || 0) + ' trades cerrados');
         kpis += kpi('Ejecución', 'TP1 ' + (ex.tp1 || 0) + ' · Stop ' + (ex.stop || 0),
                     'no-fill ' + (ex.no_fill || 0) + ' · sin tocar ' + (ex.none || 0));
@@ -1221,6 +1265,15 @@ HTML_TEMPLATE = """<!DOCTYPE html>
                         'prob. declarada vs acierto real' + (ov.calibration.brier != null ? ' · Brier ' + ov.calibration.brier + ' (n=' + (ov.calibration.n || 0) + ')' : ''));
         }}
         html += '<div class="perf-kpis">' + kpis + '</div>';
+
+        if (hasDir) {{
+            html += '<div class="perf-summary"><strong>Dirección (fills):</strong> ' + fmtDirRow(dirF) + '</div>';
+            if (dirA && typeof dirA.n === 'number') {{
+                html += '<div class="perf-summary sub"><strong>Dirección (todos, incl. no_fill):</strong> ' + fmtDirRow(dirA) + '</div>';
+            }}
+            html += baselineTable(dirF, 'Líneas base vs sistema (fills)');
+            if (dirA) html += baselineTable(dirA, 'Líneas base vs sistema (todos, incl. no_fill)');
+        }}
 
         if (ov.calibration) {{
             var decl = Math.max(0, Math.min(100, ov.calibration.probability || 0));
@@ -1260,45 +1313,65 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             }}
         }}
 
-        // Stats por activo (ranking por rate para chart + tabla)
+        // Stats por activo (ranking por win rate para chart + tabla)
         var assetStats = [];
         if (p.by_asset) {{
             Object.keys(p.by_asset).forEach(function(nm) {{
                 var st = p.by_asset[nm] || {{}};
+                var df = (hasDir && st.direction_filled && typeof st.direction_filled.n === 'number') ? st.direction_filled : null;
                 var tt = (st.hit || 0) + (st.miss || 0);
                 assetStats.push({{
                     name: nm,
-                    hit: st.hit || 0,
-                    miss: st.miss || 0,
-                    rate: tt > 0 ? (st.hit || 0) / tt * 100 : null,
+                    win: df ? df.win : (st.hit || 0),
+                    loss: df ? df.loss : (st.miss || 0),
+                    flat: df ? df.flat : 0,
+                    n: df ? df.n : tt,
+                    rate: df ? df.win_rate : (tt > 0 ? (st.hit || 0) / tt * 100 : null),
+                    ci: (df && df.win_ci95) ? df.win_ci95 : null,
+                    insuff: !!(df && df.sample_insufficient),
                     stops: (st.execution && st.execution.stop) ? st.execution.stop : (st.execution ? 0 : '—'),
                     rmean: (st.execution && st.execution.r_mean != null) ? (st.execution.r_mean + 'R') : '—'
                 }});
             }});
             assetStats.sort(function(a, c) {{
-                var ra = a.rate === null ? -1 : a.rate;
-                var rc = c.rate === null ? -1 : c.rate;
+                var ra = a.rate === null || a.rate === undefined ? -1 : a.rate;
+                var rc = c.rate === null || c.rate === undefined ? -1 : c.rate;
                 return rc - ra || a.name.localeCompare(c.name);
             }});
         }}
 
-        var rated = assetStats.filter(function(a) {{ return a.rate !== null; }});
+        var rated = assetStats.filter(function(a) {{ return a.rate !== null && a.rate !== undefined && a.n > 0; }});
         if (rated.length > 0) {{
             html += '<div class="chart-wrapper" style="margin: var(--space-md) 0;">' +
-                    '<div class="chart-label">Hit rate por activo (decisiones)</div>' +
+                    '<div class="chart-label">Win rate por activo (fills)</div>' +
                     '<canvas id="perfAssetChart" height="140"></canvas></div>';
         }}
 
         if (assetStats.length > 0) {{
-            html += '<div class="perf-table-scroll"><table class="perf-table"><thead><tr>' +
-                    '<th>Activo</th><th>Hit</th><th>Miss</th><th>Rate</th><th>Stop</th><th>R</th></tr></thead><tbody>';
-            for (var i = 0; i < assetStats.length; i++) {{
-                var a = assetStats[i];
-                var rateTxt = a.rate === null ? '—' : a.rate.toFixed(0) + '%';
-                html += '<tr><td>' + a.name + '</td><td>' + a.hit + '</td><td>' +
-                        a.miss + '</td><td>' + rateTxt + '</td><td>' + a.stops + '</td><td>' + a.rmean + '</td></tr>';
+            if (hasDir) {{
+                html += '<div class="perf-table-scroll"><table class="perf-table"><thead><tr>' +
+                        '<th>Activo</th><th>Win</th><th>Loss</th><th>Flat</th><th>n</th><th>Win rate</th><th>IC95</th><th>R</th></tr></thead><tbody>';
+                for (var i = 0; i < assetStats.length; i++) {{
+                    var a = assetStats[i];
+                    var rateTxt = a.rate === null || a.rate === undefined ? '—' : Number(a.rate).toFixed(1) + '%';
+                    var ciTxt = a.ci ? (a.ci[0] + '%–' + a.ci[1] + '%') : '—';
+                    var insuff = a.insuff ? ' <span style="color:var(--warning-strong)">⚠</span>' : '';
+                    html += '<tr><td>' + esc(a.name) + '</td><td>' + a.win + '</td><td>' +
+                            a.loss + '</td><td>' + a.flat + '</td><td>' + a.n + insuff +
+                            '</td><td>' + rateTxt + '</td><td>' + ciTxt + '</td><td>' + a.rmean + '</td></tr>';
+                }}
+                html += '</tbody></table></div>';
+            }} else {{
+                html += '<div class="perf-table-scroll"><table class="perf-table"><thead><tr>' +
+                        '<th>Activo</th><th>Hit</th><th>Miss</th><th>Rate</th><th>Stop</th><th>R</th></tr></thead><tbody>';
+                for (var j = 0; j < assetStats.length; j++) {{
+                    var b = assetStats[j];
+                    var legacyRate = (b.rate === null || b.rate === undefined) ? '—' : Number(b.rate).toFixed(0) + '%';
+                    html += '<tr><td>' + esc(b.name) + '</td><td>' + b.win + '</td><td>' +
+                            b.loss + '</td><td>' + legacyRate + '</td><td>' + b.stops + '</td><td>' + b.rmean + '</td></tr>';
+                }}
+                html += '</tbody></table></div>';
             }}
-            html += '</tbody></table></div>';
         }}
         host.insertAdjacentHTML('beforeend', html);
 
@@ -1311,7 +1384,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
                     data: {{
                         labels: rated.map(function(a) {{ return a.name; }}),
                         datasets: [{{
-                            data: rated.map(function(a) {{ return Number(a.rate.toFixed(1)); }}),
+                            data: rated.map(function(a) {{ return Number(Number(a.rate).toFixed(1)); }}),
                             backgroundColor: dcolors.map(function(c) {{ return alphaOf(c, '26'); }}),
                             borderColor: dcolors,
                             borderWidth: 1.5,
@@ -1327,7 +1400,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
                                 callbacks: {{
                                     label: function(ctx) {{
                                         var a = rated[ctx.dataIndex] || {{}};
-                                        return ' ' + (a.rate || 0).toFixed(1) + '% (hit ' + a.hit + ' / miss ' + a.miss + ')';
+                                        return ' ' + Number(a.rate || 0).toFixed(1) + '% (win ' + a.win + ' / loss ' + a.loss + ' / flat ' + a.flat + ', n=' + a.n + ')';
                                     }}
                                 }}
                             }}

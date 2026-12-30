@@ -556,8 +556,23 @@ Mide la **decisión operativa** (`LONG`/`SHORT`) al cierre de un horizonte fijo
     principal y solo cuenta operaciones con `filled=true` (excluye `no_fill`).
     Cada universo reporta `win`, `loss`, `flat`, `n`, tasas sobre `n` y
     `win_rate_non_flat = win/(win+loss)`.
-  - El payload legacy (`overall`, buckets) se conserva para compatibilidad del
-    HTML hasta E3b; la consola ya usa los nuevos universos.
+  - El payload legacy (`overall`, buckets) se conserva por compatibilidad; la
+    consola y el panel HTML usan los nuevos universos.
+- **Incertidumbre y muestra (stats v1, `STATS_VERSION = 1`):** cada bloque
+  direccional (global, por activo y por versión) incluye `n`, `win_ci95`
+  (Wilson 95 % sobre `win_rate`) y `sample_insufficient = n < 30`. El panel HTML
+  muestra `n`, el intervalo 95 % y el aviso de muestra insuficiente.
+- **Líneas base:** calculadas sobre las mismas filas de cada universo
+  (`direction_filled` y `direction_all` por separado):
+  - `always_long`: evalúa cada movimiento como LONG con la misma banda.
+  - `previous_direction`: dirección accionable del call anterior del mismo
+    activo por `timestamp` (la primera fila sin dirección previa se excluye).
+  - `random`: analítico sin azar simulado; `win = loss = (n_up+n_down)/2`,
+    `flat = n_flat`, con la misma `n`.
+  - Cada línea base reporta `win/loss/flat/n`, tasas, `win_ci95` y
+    `sample_insufficient`.
+- `stats_version` se guarda en `perf.json`; E3b no cambia fórmulas por fila, por
+  eso `EVAL_VERSION` sigue en 5.
 - Ejecución de niveles con fill obligatorio (la vela solapa `entry` o la zona
   `[entry_low, entry_high]`). En cada vela el stop se comprueba antes que el
   TP: si ambos se tocan, gana el stop (criterio conservador). El primer TP
@@ -616,8 +631,11 @@ Output (consola):
 ```
 RESULTADO ACUMULADO (decisión operativa al cierre del horizonte)
   eval_version activa: 5 (N filas; disponibles: {'2': X, '3': Y, '4': Z, '5': W})
-  Dirección filled (sin no_fill): win= 1 loss= 1 flat= 1 n= 3 | win=33.3% loss=33.3% flat=33.3% (win non-flat=50.0%)
-  Dirección todos (incl. no_fill): win= 1 loss= 2 flat= 1 n= 4 | win=25.0% loss=50.0% flat=25.0% (win non-flat=33.3%)
+  Dirección filled (sin no_fill): win=1 loss=1 flat=1 n=3 | win=33.3% loss=33.3% flat=33.3% (win non-flat=50.0%) IC95=[6.1%, 79.2%] · MUESTRA INSUFICIENTE (n<30)
+  Dirección todos (incl. no_fill): win=1 loss=2 flat=1 n=4 | win=25.0% loss=50.0% flat=25.0% (win non-flat=33.3%) IC95=[4.6%, 69.9%] · MUESTRA INSUFICIENTE (n<30)
+    filled Siempre LONG: win=1 loss=1 flat=1 n=3 | ...
+    filled Dirección previa: ...
+    filled Azar: ...
   Calibración: 56.7% declarada vs 33.3% real · Brier=0.255 (n=3)
   Sesgo (informativo): hit= 10 miss= 32 skip=  2  →  23.8%
   Ejecución: tp1=1 tp2=0 stop=2 no_fill=10 pending=0 none=3
@@ -943,6 +961,7 @@ Remove-Item -Recurse -Force .\.cache
 | Hecho | Fase 11: fallback multi-proveedor OpenRouter/Groq (OpenAI-compatible, `nvidia/nemotron-3-ultra-550b-a55b:free` / `llama-3.3-70b-versatile` / `meta-models/muse-spark-open`, retry y conmutación 403/404) |
 | Hecho | Fase 12 (medición): separación estricta por `eval_version` (`perf.json`, feedback, merge/write-back, `--compare` solo lectura) y evaluador v4 (cierre a mercado al horizonte de operaciones llenadas que no tocan stop ni TP) |
 | Hecho | Fase 13 (medición): evaluador v5 — clasificación direccional win/loss/flat con banda simétrica (`direction_result`, `move_raw`, `band`) y universos `direction_all` / `direction_filled` (hit rate principal sin `no_fill`) |
+| Hecho | Fase 14 (medición): IC Wilson 95 % y aviso `n<30` en métricas direccionales; líneas base (siempre LONG, dirección previa, azar analítico) y panel HTML actualizado con n, intervalo y baselines (`stats_version=1`) |
 | Pendiente | Alertas intradía (re-runs cada 30 min con bias score delta > threshold) |
 | Pendiente | Análisis de cohortes por modelo IA (hit rate por proveedor/modelo en el dashboard) |
 

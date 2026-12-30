@@ -141,3 +141,32 @@ def test_deliver_brief_refleja_error_de_telegram(monkeypatch, tmp_path):
         "# Titulo\n\nCuerpo", "telegram", _delivery_cfg(tmp_path, False))
 
     assert results["telegram"] == "error"
+
+
+def test_save_html_incluye_panel_direccional_wilson_y_baselines(tmp_path):
+    perf = {
+        "aggregated": {
+            "direction_filled": {
+                "win": 1, "loss": 1, "flat": 1, "n": 3,
+                "win_rate": 33.3, "win_ci95": [6.1, 79.2],
+                "sample_insufficient": True,
+                "baselines": {
+                    "always_long": {"win": 1, "loss": 1, "flat": 1,
+                                    "n": 3, "win_rate": 33.3},
+                },
+            },
+        },
+    }
+    path = save_html(
+        "# Brief\n\nTexto",
+        str(tmp_path),
+        report_title="Titulo",
+        ai_label="gemini:test",
+        open_browser=False,
+        perf=perf,
+    )
+    html = open(path, encoding="utf-8").read()
+    assert '"direction_filled"' in html
+    assert "win_ci95" in html
+    assert "Líneas base vs sistema" in html
+    assert "muestra insuficiente" in html
