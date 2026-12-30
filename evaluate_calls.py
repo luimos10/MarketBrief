@@ -140,6 +140,8 @@ def _print_compare(report: dict, output_dir: str) -> None:
         print(f"    Ejecución: tp1={ex['tp1']} "
               f"stop={ex['stop']} no_fill={ex['no_fill']} "
               f"pending={ex['pending']} none={ex['none']}")
+        for bi, st in sorted((ex.get("by_bar_interval") or {}).items()):
+            print(f"    [{bi}] R medio={st.get('r_mean')} (n={st.get('n_r', 0)})")
     print(f"  · comparison.json y perf_v*.json → {output_dir}")
 
 
@@ -282,28 +284,47 @@ def main():
     # antiguo hasta el horizonte del más nuevo.
     histories = {}
     histories_meta = {}
+    histories_by_interval = {}
     if not args.no_levels:
         level_assets = {a for a in seen_assets if a in LEVEL_ASSETS}
         max_ts = max(ts for _, ts in selected)
         min_ts = min(ts for _, ts in selected)
         fetch_end = min(max_ts + timedelta(hours=args.horizon), now)
         for asset in sorted(level_assets):
-            hist, meta = fetch_history(
-                asset, min_ts, fetch_end, return_meta=True)
-            histories[asset] = hist
-            histories_meta[asset] = meta
-            if hist:
-                print(f"  · {asset}: {len(hist)} velas "
-                      f"[{hist[0]['ts']:%m-%d %H:%M} → {hist[-1]['ts']:%m-%d %H:%M}] "
-                      f"({meta.get('source')}/{meta.get('instrument_type')})")
+            cfg = ASSET_EVAL_CONFIG.get(asset, {})
+            if cfg.get("interval") == "1d":
+                intervals = ["1d"]
             else:
-                print(f"  · {asset}: sin historia")
+                intervals = ["15m", "1h"]
+            candidates = {}
+            for iv in intervals:
+                hist_i, meta_i = fetch_history(
+                    asset, min_ts, fetch_end, interval=iv, return_meta=True)
+                candidates[iv] = (hist_i, meta_i)
+            histories_by_interval[asset] = candidates
+
+            chosen_iv = next(
+                (iv for iv in intervals if candidates[iv][0]), None)
+            if chosen_iv:
+                hist, meta = candidates[chosen_iv]
+                histories[asset] = hist
+                histories_meta[asset] = meta
+                desc = " | ".join(
+                    f"{iv}:{len(candidates[iv][0])} velas "
+                    f"({candidates[iv][1].get('source')}/"
+                    f"{candidates[iv][1].get('instrument_type')})"
+                    for iv in intervals
+                )
+                print(f"  · {asset}: {desc}")
+            else:
+                print(f"  · {asset}: sin historia ({'/'.join(intervals)})")
 
     all_results: list[dict] = []
     for e, _ in selected:
         all_results.extend(
             evaluate_call(e, histories, horizon_hours=args.horizon,
-                          histories_meta=histories_meta)
+                          histories_meta=histories_meta,
+                          histories_by_interval=histories_by_interval)
         )
 
     existing = load_eval_results(EVAL_RESULTS)
@@ -346,6 +367,14 @@ def main():
           f"no_fill={ex['no_fill']} pending={ex['pending']} none={ex['none']}")
     if ex.get("r_mean") is not None:
         print(f"  R medio: {ex['r_mean']:+.3f} (n={ex['n_r']}, suma={ex['r_sum']:+.2f})")
+    by_bar = ex.get("by_bar_interval") or {}
+    if by_bar:
+        print("  Ejecución por bar_interval (no mezclar R entre resoluciones):")
+        for bi, st in sorted(by_bar.items()):
+            print(f"    {bi}: tp1={st.get('tp1', 0)} stop={st.get('stop', 0)} "
+                  f"no_fill={st.get('no_fill', 0)} pending={st.get('pending', 0)} "
+                  f"none={st.get('none', 0)} · R medio={st.get('r_mean')} "
+                  f"(n={st.get('n_r', 0)})")
 
     print("\n" + "-" * 64)
     print("POR ACTIVO (dirección filled)")
