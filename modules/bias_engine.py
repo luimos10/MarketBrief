@@ -217,14 +217,19 @@ def _redistribute_weight(w: dict, amount: int, dst_keys: tuple) -> None:
         w[k] += share
 
 
+def _adx_value(indicators: dict) -> float | None:
+    """ADX numérico del bloque de indicadores; None si falta o no es válido."""
+    adx = indicators.get("adx14")
+    try:
+        return float(adx) if adx is not None else None
+    except (TypeError, ValueError):
+        return None
+
+
 def _adapt_weights(w: dict, indicators: dict) -> None:
     """Régimen por ADX: tendencia fuerte refuerza 'trend'; rango (ADX<15)
     lo reduce a favor de osciladores (momentum/volatilidad)."""
-    adx = indicators.get("adx14")
-    try:
-        adx = float(adx) if adx is not None else None
-    except (TypeError, ValueError):
-        adx = None
+    adx = _adx_value(indicators)
     if adx is None:
         return
     if adx >= 30:
@@ -234,6 +239,34 @@ def _adapt_weights(w: dict, indicators: dict) -> None:
     elif adx < 15:
         _move_weight(w, "momentum", 4, ("trend",))
         _move_weight(w, "volatility", 2, ("trend",))
+
+
+def bias_detail(bias: dict) -> dict:
+    """Bloque aditivo de trazabilidad para snapshot/features (no altera score).
+
+    Devuelve una copia con score, componentes crudos, pesos efectivos y
+    previos al ajuste ADX, componentes faltantes y metadatos del cálculo.
+    Tolera dicts legacy con solo score/components/weights.
+    """
+    if not isinstance(bias, dict) or "score" not in bias:
+        return {}
+    components = bias.get("components_raw")
+    if not isinstance(components, dict):
+        components = bias.get("components") or {}
+    weights = bias.get("weights") or {}
+    weights_pre = bias.get("weights_pre_adx")
+    if not isinstance(weights_pre, dict):
+        weights_pre = weights
+    return {
+        "score": int(bias["score"]),
+        "label": bias.get("label"),
+        "is_crypto": bias.get("is_crypto"),
+        "adx14": bias.get("adx14"),
+        "missing": list(bias.get("missing") or []),
+        "components": dict(components),
+        "weights": dict(weights),
+        "weights_pre_adx": dict(weights_pre),
+    }
 
 
 # ═══════════════════════════════════════════════════════
@@ -254,14 +287,19 @@ def compute_bias(indicators: dict,
       diluyen el score: se eliminan y su peso se redistribuye.
     - Para activos NO crypto, positioning no existe (sin funding/L-S): su peso
       va a trend/momentum. El Fear & Greed de crypto no aplica a tradicionales.
+    - Devuelve además trazabilidad aditiva (`components_raw`, `weights_pre_adx`,
+      `missing`, `adx14`, `is_crypto`) para el estudio de sensibilidad V2c; no
+      altera el cálculo del score.
     """
     if "error" in indicators:
         return {"score": 0, "error": indicators["error"]}
 
     weights = dict(WEIGHTS)
+    missing: list[str] = []
     if not is_crypto:
         # No tenemos funding ni L/S para tradicionales — redistribuir peso
         extra = weights.pop("positioning", 0)
+        missing.append("positioning")
         weights["trend"] += extra // 2
         weights["momentum"] += extra - (extra // 2)
 
@@ -280,10 +318,13 @@ def compute_bias(indicators: dict,
     for key in ("sentiment", "positioning"):
         if key in components and components[key] is None:
             components.pop(key)
+            missing.append(key)
             _redistribute_weight(weights, weights.pop(key, 0),
                                  ("trend", "momentum", "volatility"))
 
+    weights_pre_adx = dict(weights)
     _adapt_weights(weights, indicators)
+    adx = _adx_value(indicators)
 
     score = sum(weights[k] * components[k] for k in weights if k in components)
     score = max(-100, min(100, round(score)))
@@ -296,4 +337,10 @@ def compute_bias(indicators: dict,
         "label": label,
         "components": {k: round(v, 2) for k, v in components.items()},
         "weights": weights,
+        # Trazabilidad aditiva para V2c (sensibilidad de pesos/ADX).
+        "components_raw": {k: round(v, 6) for k, v in components.items()},
+        "weights_pre_adx": weights_pre_adx,
+        "missing": missing,
+        "adx14": round(adx, 2) if adx is not None else None,
+        "is_crypto": bool(is_crypto),
     }
