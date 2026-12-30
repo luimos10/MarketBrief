@@ -205,6 +205,10 @@ Tiempo total típico: **10-15s en cold cache, <1s en warm cache.**
      `—` en vez de `NaN→0`), **MÉTRICAS ADICIONALES** (z-score / drawdown /
      volatilidad), **OPTIONS FLOW**, **COT REPORT**, **LIQUIDACIONES 24h**,
      **FUNDING RÉGIMEN**, **EVENTOS MACRO HOY**, **NEWS & SENTIMENT**.
+   - En **BIAS SCORES**, si el bloque de bias trae trazabilidad (`compute_bias`
+     o `bias_detail` anidado), imprime además por activo los pesos efectivos y
+     pre-ADX, faltantes/redistribución, `ADX14` e `is_crypto`; los dicts legacy
+     sin esos campos conservan la línea compacta (`PROMPT_VERSION = v2.0.2`).
    - Anexa el template editable (`Prompt Maestro — Daily Market Intelligence
      & Trading Opportunities.md` por defecto, o el legacy
      `Prompt Maestro — Institutional...md` para A/B). Si es un `Prompt
@@ -424,7 +428,7 @@ Todas configuradas en `.env`. Las marcadas como `(opcional)` se omiten gracefull
 
 | Variable | Default | Descripción |
 |----------|---------|-------------|
-| `PROMPT_VERSION` | `v2.0.1` | Tag inyectado en cada brief + logbook |
+| `PROMPT_VERSION` | `v2.0.2` | Tag inyectado en cada brief + logbook |
 | `PROMPT_SCHEMA_VERSION` | `2.0` | Versión del contrato JSON v2.0 |
 
 
@@ -1150,6 +1154,7 @@ Remove-Item -Recurse -Force .\.cache
 | Hecho | Fase 25 (señal/motor, V2c-1): trazabilidad aditiva del bias — `bias_detail` por activo en `snapshot` y `features` con componentes crudos, pesos efectivos y pre-ADX, faltantes/redistribución, ADX e `is_crypto`; sin cambios de fórmula ni prompt (`BIAS_VERSION=1.1`) |
 | Hecho | Fase 26 (señal/motor, V2c-2): estudio offline walk-forward de pesos del bias y cortes ADX (`scripts/bias_weight_study.py`, solo lectura, sin cambios en producción) |
 | Hecho | Fase 27 (señal/motor, S1): señal multi-TF 4H/1H/15m de BTC en modo sombra (`modules/shadow_signal.py`, campo aditivo `shadow_signal` en `calls.jsonl`, sin efecto en prompt/decisión/evaluador; `SHADOW_SIGNAL_VERSION=1.0`) |
+| Hecho | Fase 29 (señal/motor, V2c-3): contexto de bias para el LLM con pesos efectivos, pesos pre-ADX, faltantes/redistribución, `ADX14` e `is_crypto` en `format_data_context`; dicts legacy sin trazabilidad mantienen la línea compacta; `PROMPT_VERSION = v2.0.2` |
 | Pendiente | Alertas intradía (re-runs cada 30 min con bias score delta > threshold) |
 | Pendiente | Análisis de cohortes por modelo IA (hit rate por proveedor/modelo en el dashboard) |
 

@@ -126,6 +126,75 @@ def _append_indicator_lines(sections: list, vals: dict) -> None:
         sections.append("    " + "  ".join(chunk))
 
 
+_BIAS_WEIGHT_ORDER = (
+    "trend", "momentum", "volatility", "positioning", "sentiment",
+)
+_BIAS_TRACE_FIELDS = (
+    "weights_pre_adx", "missing", "adx14", "is_crypto", "components_raw",
+)
+
+
+def _format_bias_weights(weights) -> str:
+    """Formatea pesos de bias en orden canónico: 'trend=30, momentum=25, ...'."""
+    if not isinstance(weights, dict) or not weights:
+        return "N/A"
+    order = {k: i for i, k in enumerate(_BIAS_WEIGHT_ORDER)}
+    items = sorted(weights.items(),
+                   key=lambda kv: (order.get(kv[0], len(order)), str(kv[0])))
+    return ", ".join(f"{k}={v}" for k, v in items)
+
+
+def _bias_trace(b: dict) -> dict | None:
+    """Extrae pesos y cobertura del bias si el bloque trae trazabilidad.
+
+    Acepta un `bias_detail` anidado o los campos planos que devuelve
+    `compute_bias` (`weights_pre_adx`, `missing`, `adx14`, `is_crypto`).
+    Devuelve None para dicts legacy sin trazabilidad.
+    """
+    detail = b.get("bias_detail")
+    source = detail if isinstance(detail, dict) else b
+    if not any(k in source for k in _BIAS_TRACE_FIELDS):
+        return None
+    return {
+        "weights": source.get("weights")
+        if isinstance(source.get("weights"), dict) else None,
+        "weights_pre_adx": source.get("weights_pre_adx")
+        if isinstance(source.get("weights_pre_adx"), dict) else None,
+        "missing": source.get("missing")
+        if isinstance(source.get("missing"), list) else None,
+        "adx14": source.get("adx14"),
+        "is_crypto": source.get("is_crypto"),
+    }
+
+
+def _append_bias_trace_lines(sections: list, trace: dict) -> None:
+    """Agrega pesos efectivos/pre-ADX y cobertura del bias al contexto."""
+    if trace.get("weights") or trace.get("weights_pre_adx"):
+        weights_txt = _format_bias_weights(trace.get("weights"))
+        pre_txt = _format_bias_weights(trace.get("weights_pre_adx"))
+        sections.append(
+            f"      pesos efectivos: {weights_txt} | pre-ADX: {pre_txt}")
+
+    parts = []
+    missing = trace.get("missing")
+    if isinstance(missing, list):
+        if missing:
+            missing_txt = ", ".join(str(x) for x in missing)
+            parts.append(f"faltantes={missing_txt} (peso redistribuido)")
+        else:
+            parts.append("faltantes=ninguno")
+    adx = trace.get("adx14")
+    parts.append(f"ADX14={adx}" if adx is not None else "ADX14=N/A")
+    is_crypto = trace.get("is_crypto")
+    if is_crypto is True:
+        parts.append("is_crypto=sí")
+    elif is_crypto is False:
+        parts.append("is_crypto=no")
+    else:
+        parts.append("is_crypto=N/A")
+    sections.append("      cobertura: " + " | ".join(parts))
+
+
 _NA_TOKENS = {"n/a", "n/d", "na", "none", "null", "", "error", "-"}
 
 
@@ -371,6 +440,9 @@ def format_data_context(data: dict) -> str:
                 comp_str = ", ".join(f"{k}={v:+.2f}" for k, v in comps.items())
                 sections.append(
                     f"  {asset}: {b['score']:+d} ({b['label']})  | {comp_str}")
+                trace = _bias_trace(b)
+                if trace:
+                    _append_bias_trace_lines(sections, trace)
 
     # ── MÉTRICAS ADICIONALES (B2) ──
     try:
