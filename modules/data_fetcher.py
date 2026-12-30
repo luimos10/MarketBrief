@@ -1282,6 +1282,16 @@ def _compute_all_indicators_and_bias(consolidated: dict) -> dict:
     except Exception:
         detect_crypto_gaps = None
     qc_gaps: dict[str, list] = {}
+    try:
+        from modules.smc_structure import (
+            SMC_TIMEFRAMES,
+            compute_smc_structure,
+        )
+    except Exception as e:
+        logger.warning(f"No se pudo importar smc_structure: {e}")
+        SMC_TIMEFRAMES = ()
+        compute_smc_structure = None
+    shadow_structure = None
 
     # ── CRYPTO ──
     indicators_crypto = {}
@@ -1313,6 +1323,17 @@ def _compute_all_indicators_and_bias(consolidated: dict) -> dict:
                 is_crypto=True,
             )
             bias_crypto[symbol_raw] = bias
+
+        if symbol_raw == "BTCUSDT" and compute_smc_structure is not None:
+            try:
+                ohlcv_by_tf = {
+                    tf: sym_data.get(f"_ohlcv_{tf}_full")
+                    for tf in SMC_TIMEFRAMES
+                }
+                shadow_structure = compute_smc_structure(
+                    ohlcv_by_tf, symbol=symbol_raw)
+            except Exception as e:
+                logger.warning(f"[shadow_structure] {symbol_raw}: {e}")
 
         # Limpiar OHLCV crudo del output final (muy verbose)
         for tf in timeframes:
@@ -1386,6 +1407,8 @@ def _compute_all_indicators_and_bias(consolidated: dict) -> dict:
         "crypto": bias_crypto,
         "traditional": bias_trad,
     }
+    if shadow_structure is not None:
+        consolidated["shadow_structure"] = shadow_structure
     consolidated["_qc_gaps"] = qc_gaps
     try:
         from modules.data_quality import assess_data_quality
