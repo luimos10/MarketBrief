@@ -22,6 +22,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 
 from modules.logbook import quality_from_score, setup_quality_label
+from modules.validation import levels_valid
 
 MAIN_ASSETS = ("BTC", "SP500", "NASDAQ", "GOLD", "OIL")
 RR_TOL = 0.05
@@ -72,30 +73,6 @@ def _rr(entry: float, stop: float, tp: float | None) -> float | None:
     if risk <= 0 or tp is None:
         return None
     return abs(tp - entry) / risk
-
-
-def levels_valid(direction: str, entry: float | None, stop: float | None,
-                 tp1: float | None, tp2: float | None) -> bool:
-    """Coherencia geométrica de los niveles según la dirección."""
-    if direction not in ("LONG", "SHORT"):
-        return False
-    if entry is None or stop is None or entry == stop:
-        return False
-    if direction == "LONG":
-        if stop >= entry:
-            return False
-        if tp1 is not None and tp1 <= entry:
-            return False
-        if tp2 is not None and tp1 is not None and tp2 <= tp1:
-            return False
-    else:
-        if stop <= entry:
-            return False
-        if tp1 is not None and tp1 >= entry:
-            return False
-        if tp2 is not None and tp1 is not None and tp2 >= tp1:
-            return False
-    return True
 
 
 def _prob_fraction(v) -> float | None:

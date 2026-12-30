@@ -30,6 +30,7 @@ import requests
 import yfinance as yf
 
 from modules.logbook import normalize_structured
+from modules.validation import levels_valid as _shared_levels_valid
 
 logger = logging.getLogger("MarketBrief")
 
@@ -44,7 +45,10 @@ logger = logging.getLogger("MarketBrief")
 # fill no se evalúa TP; TP2 informativo y fuera de la contabilidad).
 # v8 (2026-12-30): resolución intravela 15m con fallback a 1h/1d; cada fila
 # guarda bar_interval y el R se desglosa por resolución (by_bar_interval).
-EVAL_VERSION = 8
+# v9 (2026-12-30): dirección solo si `decision` es accionable (inferencia por
+# entry/stop únicamente en esquemas legacy explícitos) y `levels_valid`
+# compartido con el motor de decisión.
+EVAL_VERSION = 9
 
 # Estadística agregada (Wilson 95 %, muestra mínima y líneas base). No cambia
 # las fórmulas por fila, por eso no sube EVAL_VERSION.
@@ -569,14 +573,22 @@ def normalize_decision(value) -> str | None:
     return None
 
 
-def infer_direction(decision, entry: float | None, stop: float | None) -> str | None:
-    """Dirección operativa. `decision` manda; si falta, se infiere del stop."""
+def infer_direction(decision, entry: float | None, stop: float | None,
+                    *, legacy_schema: bool = False) -> str | None:
+    """Dirección operativa.
+
+    `decision` normalizada manda: solo LONG/SHORT son accionables;
+    WAIT/NO TRADE o cualquier texto libre (p.ej. "sit on hands") devuelven
+    None. La inferencia por `entry`/`stop` queda restringida a esquemas
+    legacy explícitos (`legacy_schema=True`) y a decision ausente/vacía.
+    """
+    raw_empty = decision is None or (
+        isinstance(decision, str) and not decision.strip()
+    )
     d = normalize_decision(decision)
     if d in ACTIONABLE:
         return d
-    if d in ("WAIT", "NO TRADE"):
-        return None
-    if entry is not None and stop is not None:
+    if raw_empty and legacy_schema and entry is not None and stop is not None:
         if stop < entry:
             return "LONG"
         if stop > entry:
@@ -584,26 +596,43 @@ def infer_direction(decision, entry: float | None, stop: float | None) -> str | 
     return None
 
 
+def _is_legacy_direction_call(entry: dict, call: dict) -> bool:
+    """True solo para esquemas legacy identificados explícitamente."""
+    pv = str(entry.get("prompt_version") or "").strip().lower()
+    psv = str(entry.get("prompt_schema_version") or "").strip()
+    schema = entry.get("schema_version")
+    if pv.startswith("v2") or psv.startswith("2"):
+        return False
+    if pv.startswith("v1"):
+        return True
+    if isinstance(schema, int) and schema < 3:
+        return True
+    setup = call.get("setup")
+    return bool(isinstance(setup, str) and setup.strip() and not pv)
+
+
 def _levels_for(direction: str, entry: float, stop: float,
                 tp1: float | None, tp2: float | None) -> tuple[bool, str]:
-    """Valida que los niveles sean coherentes con la dirección."""
-    if entry <= 0 or stop <= 0:
+    """Valida niveles con la función pura compartida; devuelve motivo legible."""
+    if _shared_levels_valid(direction, entry, stop, tp1, tp2):
+        return True, ""
+    if entry is None or stop is None or entry <= 0 or stop <= 0:
         return False, "entry/stop inválidos"
     if direction == "LONG":
         if stop >= entry:
             return False, "LONG con stop >= entry"
         if tp1 is not None and tp1 <= entry:
             return False, "LONG con tp1 <= entry"
-        if tp1 is not None and tp2 is not None and tp2 < tp1:
-            return False, "LONG con tp2 < tp1"
-    else:
-        if stop <= entry:
-            return False, "SHORT con stop <= entry"
-        if tp1 is not None and tp1 >= entry:
-            return False, "SHORT con tp1 >= entry"
-        if tp1 is not None and tp2 is not None and tp2 > tp1:
-            return False, "SHORT con tp2 > tp1"
-    return True, ""
+        if tp2 is not None and tp2 <= entry:
+            return False, "LONG con tp2 <= entry"
+        return False, "LONG con tp2 <= tp1"
+    if stop <= entry:
+        return False, "SHORT con stop <= entry"
+    if tp1 is not None and tp1 >= entry:
+        return False, "SHORT con tp1 >= entry"
+    if tp2 is not None and tp2 >= entry:
+        return False, "SHORT con tp2 >= entry"
+    return False, "SHORT con tp2 >= tp1"
 
 
 def _rr(entry: float, stop: float, tp: float | None) -> float | None:
@@ -646,7 +675,8 @@ def _classify_direction(direction: str | None, move: float,
 def evaluate_asset_call(asset: str, call: dict, snapshot_price: float | None,
                         bars_window: list[dict] | None = None,
                         complete: bool = True,
-                        horizon_hours: int = 24) -> dict:
+                        horizon_hours: int = 24,
+                        legacy_direction_inference: bool = False) -> dict:
     """Evalúa dirección (sesgo + decisión) y ejecución de niveles."""
     cfg = _asset_cfg(asset)
     unit = cfg.get("unit", "pct")
@@ -677,7 +707,10 @@ def evaluate_asset_call(asset: str, call: dict, snapshot_price: float | None,
     tp1 = _to_float(call.get("tp1"))
     tp2 = _to_float(call.get("tp2"))
     decision = normalize_decision(call.get("decision"))
-    direction = infer_direction(decision, entry, stop)
+    direction = infer_direction(
+        call.get("decision"), entry, stop,
+        legacy_schema=legacy_direction_inference,
+    )
 
     result = {
         "asset": asset,
@@ -944,6 +977,7 @@ def evaluate_call(entry: dict, histories: dict, horizon_hours: int = 24,
         r = evaluate_asset_call(
             alias_upper, call, sp, window_bars,
             complete=complete, horizon_hours=horizon_hours,
+            legacy_direction_inference=_is_legacy_direction_call(entry, call),
         )
         if complete_clock and (hist or candidates) and not coverage_ok:
             if is_crypto:

@@ -269,7 +269,7 @@ Tiempo total típico: **10-15s en cold cache, <1s en warm cache.**
 MarketBrief/
 ├── brief.py                       # Orquestador principal (CLI entry)
 ├── config.py                      # Variables, símbolos, paths, timezone
-├── evaluate_calls.py              # CLI del evaluador (decisión + niveles + R; EVAL_VERSION=8)
+├── evaluate_calls.py              # CLI del evaluador (decisión + niveles + R; EVAL_VERSION=9)
 ├── prompt_template.txt            # Template legacy v1 (A/B)
 ├── prompt_template_v2.txt         # Template legacy v2 (A/B, deprecado)
 ├── Prompt Maestro — Daily Market Intelligence & Trading Opportunities.md  # Default v2.0
@@ -536,7 +536,7 @@ Cada brief genera una entrada en `output/calls.jsonl` con:
 - `synthetic` (si el JSON fue sintetizado por el fallback)
 - `evaluated` (lo marca el evaluador; `false` hasta entonces)
 
-### Evaluador v8 (`evaluate_calls.py` + `modules/evaluator.py`; `EVAL_VERSION = 8`)
+### Evaluador v9 (`evaluate_calls.py` + `modules/evaluator.py`; `EVAL_VERSION = 9`)
 
 Mide la **decisión operativa** (`LONG`/`SHORT`) al cierre de un horizonte fijo
 (`call_ts + horizon`), no el movimiento "alguna vez después". El sesgo
@@ -607,6 +607,15 @@ Mide la **decisión operativa** (`LONG`/`SHORT`) al cierre de un horizonte fijo
   `bar_interval`. El R y la ejecución se reportan desglosados por resolución en
   `execution.by_bar_interval` (consola y sub-línea del panel HTML); no se mezcla
   R de 15m y 1h sin ese desglose.
+- **Dirección y niveles (v9, vigente desde 2026-12-30):** `direction` solo es
+  LONG/SHORT si `decision` normalizada es accionable; textos libres
+  (`"sit on hands"`, etc.) ya no inventan trade con `entry/stop`. La inferencia
+  por `entry/stop` solo aplica a esquemas legacy explícitos (`prompt_version`
+  v1.x, `schema_version < 3` u `setup` legacy) con `decision` ausente. La
+  validación de niveles usa una única función pura compartida
+  (`modules/validation.py:levels_valid`) para `decision_engine` y el evaluador
+  (mismos criterios `entry>0`, `stop>0`, `tp2 > tp1` estricto, también en
+  SHORT).
 - **Cierre a horizonte (v4, vigente desde 2026-12-30):** si la posición se
   llenó y no tocó stop ni TP, al completarse la ventana se cierra a mercado al
   `close` de la última vela: `outcome="none"`, `exit_reason="horizon_close"`,
@@ -999,6 +1008,7 @@ Remove-Item -Recurse -Force .\.cache
 | Hecho | Fase 15 (datos/medición): evaluador v6 — ventana exacta sin look-ahead, cobertura mínima cripto, historia de perpetuos Binance→Bybit→OKX→yfinance spot marcada y provenance por fila (`history_source`, `instrument_type`, `basis_warning`; snapshot con `instruments`/`sources`) |
 | Hecho | Fase 16 (medición): evaluador v7 — orden intravela conservador (stop primero; sin TP1 en la vela de fill) y TP2 solo informativo fuera de la contabilidad |
 | Hecho | Fase 17 (medición): evaluador v8 — resolución intravela 15m con fallback 1h/1d, `bar_interval` por fila y ejecución/R desglosados por resolución (`execution.by_bar_interval`) |
+| Hecho | Fase 18 (medición): evaluador v9 — `infer_direction` no inventa trades con texto libre (solo `decision` accionable; inferencia por entry/stop solo en legacy explícito) y `levels_valid` único compartido con `decision_engine` (`modules/validation.py`) |
 | Pendiente | Alertas intradía (re-runs cada 30 min con bias score delta > threshold) |
 | Pendiente | Análisis de cohortes por modelo IA (hit rate por proveedor/modelo en el dashboard) |
 
