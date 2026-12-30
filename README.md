@@ -244,9 +244,14 @@ Tiempo total típico: **10-15s en cold cache, <1s en warm cache.**
      `ev_r` desde entry/stop/tp1/tp2 (usa `rr_tp1`, coherente con cierre en
      TP1; no resta costos), `aggregate` desde los activos tier P, normaliza
      `decision` y marca `levels_valid=false` si los niveles son incoherentes.
-     `ev_r` se marca `ev_r_calibrated=false` mientras no haya calibración
-     empírica de `probability`; la UI lo muestra como `EV (no calibrado)`. Las
-     correcciones quedan en `structured._decision_engine.corrections`.
+     Valida el R:R mínimo 2:1 (`rr_min_ok`); `aggregate` solo vota activos tier
+     P con datos, niveles válidos, R:R ≥ 2 y score ≥ 70; `scoring.total` queda
+     `null` si falta una dimensión; `best_setup` solo se acepta con niveles
+     válidos, R:R ≥ 2, score ≥ 85 y scoring completo (si no, `NO TRADE` con la
+     frase fija en `no_trade_conditions`). `ev_r` se marca
+     `ev_r_calibrated=false` mientras no haya calibración empírica de
+     `probability`; la UI lo muestra como `EV (no calibrado)`. Las correcciones
+     quedan en `structured._decision_engine.corrections`.
    - Valida el `price`/`nivel` cotizado por el LLM contra el snapshot ±0.5 %
      (si difiere, lo corrige y guarda `price_llm`); separa `llm_bias` de
      `engine_bias_score`; aplica el QC determinista (NO TRADE automático si
@@ -1085,6 +1090,7 @@ Remove-Item -Recurse -Force .\.cache
 | Hecho | Fase 21 (medición): muestra no solapada por activo (`n_calls` vs `n_eff`, Wilson sobre `n_eff`) para calls 4h/24h solapados; `stats_version=2` en `perf.json`, consola y panel HTML |
 | Hecho | Fase 22 (medición): estudio offline walk-forward de umbrales fijo vs `k*ATR14` (`scripts/eval_threshold_study.py`, solo lectura, sin cambios en producción) |
 | Hecho | Fase 23 (datos/calidad): RSI sin bug de racha pura; indicadores multi-TF solo con velas cerradas (1w/1d/4h/1h/15m); métricas 30d reales y anualización por TF/mercado; L/S y taker Binance ordenados/casteados; fallback de ingesta Bybit→OKX perpetuos; correlación alineada 90d con `n_eff`; CMC `None`; VWAP por sesión; fechas/DST/feriados y sesión fijada al inicio; QC determinista pre-LLM con NO TRADE automático; validación de `price` ±0.5 % vs snapshot; `llm_bias` vs `engine_bias_score` y bandas únicas; versiones de motores en `calls.jsonl` |
+| Hecho | Fase 24 (señal/motor, V2a): coherencia de `decision_engine` — `rr_min_ok` (R:R ≥ 2:1); `aggregate` solo vota activos tier P con datos, niveles válidos, R:R ≥ 2 y score ≥ 70; `scoring.total=null` si falta una dimensión; `best_setup` solo si niveles válidos, R:R ≥ 2, score ≥ 85 y scoring completo/total ≥ 85 (si no, `NO TRADE` y frase fija); `DECISION_ENGINE_VERSION=1.2` |
 | Pendiente | Alertas intradía (re-runs cada 30 min con bias score delta > threshold) |
 | Pendiente | Análisis de cohortes por modelo IA (hit rate por proveedor/modelo en el dashboard) |
 
