@@ -763,6 +763,15 @@ En GitHub → **Settings → Secrets and variables → Actions**:
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | Sí (entrega) |
 | `CMC_API_KEY`, `FRED_API_KEY` | Recomendados |
 | `FMP_API_KEY`, `CRYPTOPANIC_API_KEY`, `FINNHUB_API_KEY` | Opcionales |
+| `GROQ_API_KEY`, `OPENROUTER_API_KEY` | Opcionales (fallbacks externos de IA) |
+
+Variables opcionales del repositorio (**Settings → Secrets and variables →
+Actions → Variables**) que el workflow pasa al step de generación, con su
+default si no están definidas: `AI_MODEL` (`gemini`), `PROMPT_VERSION`
+(`v2.0`), `OPENROUTER_MODEL` (`nvidia/nemotron-3-ultra-550b-a55b:free`) y
+`GROQ_MODEL` (`llama-3.3-70b-versatile`). Sin las API keys de Groq/OpenRouter,
+la cadena de fallback externo no puede activarse en la nube aunque haya
+cuota agotada en Gemini.
 
 `config.py` lee las variables del entorno, así que no hace falta `.env` en la nube.
 
