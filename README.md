@@ -269,7 +269,7 @@ Tiempo total típico: **10-15s en cold cache, <1s en warm cache.**
 MarketBrief/
 ├── brief.py                       # Orquestador principal (CLI entry)
 ├── config.py                      # Variables, símbolos, paths, timezone
-├── evaluate_calls.py              # CLI del evaluador (decisión + niveles + R; EVAL_VERSION=5)
+├── evaluate_calls.py              # CLI del evaluador (decisión + niveles + R; EVAL_VERSION=6)
 ├── prompt_template.txt            # Template legacy v1 (A/B)
 ├── prompt_template_v2.txt         # Template legacy v2 (A/B, deprecado)
 ├── Prompt Maestro — Daily Market Intelligence & Trading Opportunities.md  # Default v2.0
@@ -536,7 +536,7 @@ Cada brief genera una entrada en `output/calls.jsonl` con:
 - `synthetic` (si el JSON fue sintetizado por el fallback)
 - `evaluated` (lo marca el evaluador; `false` hasta entonces)
 
-### Evaluador v5 (`evaluate_calls.py` + `modules/evaluator.py`; `EVAL_VERSION = 5`)
+### Evaluador v6 (`evaluate_calls.py` + `modules/evaluator.py`; `EVAL_VERSION = 6`)
 
 Mide la **decisión operativa** (`LONG`/`SHORT`) al cierre de un horizonte fijo
 (`call_ts + horizon`), no el movimiento "alguna vez después". El sesgo
@@ -558,6 +558,24 @@ Mide la **decisión operativa** (`LONG`/`SHORT`) al cierre de un horizonte fijo
     `win_rate_non_flat = win/(win+loss)`.
   - El payload legacy (`overall`, buckets) se conserva por compatibilidad; la
     consola y el panel HTML usan los nuevos universos.
+- **Ventana exacta y cobertura (v6, vigente desde 2026-12-30):** solo se usan
+  velas cerradas dentro de `[call_ts, call_ts + horizon]`. En TF horario se
+  excluye la primera vela parcial (abre antes del call) y cualquier vela que
+  cierre después del horizonte; en TF diario (yields) se admite la barra diaria
+  que cierra dentro de la ventana. `exit_price` es el cierre de la última vela
+  seleccionada. Cobertura = `Σ duración / duración de la ventana`; cripto 24/7
+  exige `coverage >= 0.85`, tradicionales exigen al menos una vela cerrada
+  (cierres por sesión/festivos no penalizados). `complete = reloj >= window_end
+  ∧ coverage_ok`; cobertura insuficiente deja la fila sin puntuar y con
+  `reason="cobertura insuficiente..."`.
+- **Fuente e instrumento (v6):** historia cripto en orden Binance USDⓈ-M
+  Futures perp → Bybit linear perp → OKX USDT Swap → yfinance spot (último
+  recurso). Cada fila guarda `history_source`, `history_instrument`,
+  `snapshot_instrument`, `coverage`, `window_start`, `window_end` y
+  `basis_warning`. El snapshot nuevo registra `instruments`/`sources`
+  (`logbook.build_market_snapshot`). Si la historia y el snapshot mezclan spot
+  con perp (`basis_warning=true`), se marca `execution_excluded="basis_warning"`
+  y se anula `r_realized` (se excluye del R de niveles y se reporta).
 - **Incertidumbre y muestra (stats v1, `STATS_VERSION = 1`):** cada bloque
   direccional (global, por activo y por versión) incluye `n`, `win_ci95`
   (Wilson 95 % sobre `win_rate`) y `sample_insufficient = n < 30`. El panel HTML
@@ -630,7 +648,7 @@ Output (consola):
 
 ```
 RESULTADO ACUMULADO (decisión operativa al cierre del horizonte)
-  eval_version activa: 5 (N filas; disponibles: {'2': X, '3': Y, '4': Z, '5': W})
+  eval_version activa: 6 (N filas; disponibles: {'2': X, '3': Y, '4': Z, '5': W, '6': V})
   Dirección filled (sin no_fill): win=1 loss=1 flat=1 n=3 | win=33.3% loss=33.3% flat=33.3% (win non-flat=50.0%) IC95=[6.1%, 79.2%] · MUESTRA INSUFICIENTE (n<30)
   Dirección todos (incl. no_fill): win=1 loss=2 flat=1 n=4 | win=25.0% loss=50.0% flat=25.0% (win non-flat=33.3%) IC95=[4.6%, 69.9%] · MUESTRA INSUFICIENTE (n<30)
     filled Siempre LONG: win=1 loss=1 flat=1 n=3 | ...
@@ -677,7 +695,8 @@ POR ACTIVO / POR PROMPT VERSION / POR SESIÓN / POR EVAL VERSION
   (`(exit-entry)/risk` o `(entry-exit)/risk`) − `cost_r`. Cuentan en el R medio;
   antes de `EVAL_VERSION=4` quedaban fuera. En ventana incompleta quedan
   `pending` sin R.
-- Activos con historia: BTC/ETH/SOL/XRP (Binance) + SP500/NASDAQ/GOLD/OIL/DXY/
+- Activos con historia: BTC/ETH/SOL/XRP (Binance Futures perp → Bybit linear
+  perp → OKX USDT Swap → yfinance spot marcado) + SP500/NASDAQ/GOLD/OIL/DXY/
   VIX/SILVER (yfinance 1h), BRENT/DOW (yfinance 1h) y US10Y/US02Y (yfinance
   diario). Para activos sin historia configurada sólo se evalúa dirección.
 
@@ -962,6 +981,7 @@ Remove-Item -Recurse -Force .\.cache
 | Hecho | Fase 12 (medición): separación estricta por `eval_version` (`perf.json`, feedback, merge/write-back, `--compare` solo lectura) y evaluador v4 (cierre a mercado al horizonte de operaciones llenadas que no tocan stop ni TP) |
 | Hecho | Fase 13 (medición): evaluador v5 — clasificación direccional win/loss/flat con banda simétrica (`direction_result`, `move_raw`, `band`) y universos `direction_all` / `direction_filled` (hit rate principal sin `no_fill`) |
 | Hecho | Fase 14 (medición): IC Wilson 95 % y aviso `n<30` en métricas direccionales; líneas base (siempre LONG, dirección previa, azar analítico) y panel HTML actualizado con n, intervalo y baselines (`stats_version=1`) |
+| Hecho | Fase 15 (datos/medición): evaluador v6 — ventana exacta sin look-ahead, cobertura mínima cripto, historia de perpetuos Binance→Bybit→OKX→yfinance spot marcada y provenance por fila (`history_source`, `instrument_type`, `basis_warning`; snapshot con `instruments`/`sources`) |
 | Pendiente | Alertas intradía (re-runs cada 30 min con bias score delta > threshold) |
 | Pendiente | Análisis de cohortes por modelo IA (hit rate por proveedor/modelo en el dashboard) |
 
@@ -978,10 +998,13 @@ Remove-Item -Recurse -Force .\.cache
 - `thinking_config.thinking_budget=0` sólo aplica a modelos Gemini Flash/Lite/Flex
   soportados por el SDK; si el SDK no expone `ThinkingConfig`, se continúa sin él.
 - La validación de niveles del evaluador requiere historia: BTC/ETH/SOL/XRP
-  (Binance) y SP500/NASDAQ/GOLD/OIL/DXY/VIX/SILVER/BRENT/DOW (yfinance 1h);
-  US10Y/US02Y usan velas diarias (`2YY=F`). Para activos sin historia
-  configurada sólo evalúa dirección. yfinance puede limitar el intradía en
-  rangos muy antiguos (`--horizon` acota la ventana).
+  (Binance Futures perp → Bybit linear perp → OKX USDT Swap → yfinance spot) y
+  SP500/NASDAQ/GOLD/OIL/DXY/VIX/SILVER/BRENT/DOW (yfinance 1h); US10Y/US02Y
+  usan velas diarias (`2YY=F`). La cobertura mínima de 85 % solo se exige a
+  cripto 24/7; en tradicionales los huecos por sesión/festivo no se penalizan
+  (pendiente calendario). Si historia y snapshot mezclan spot/perp se marca
+  `basis_warning` y se excluye el R de niveles. yfinance puede limitar el
+  intradía en rangos muy antiguos (`--horizon` acota la ventana).
 - La calibración del dashboard usa la `probability` declarada por el LLM; si el
   modelo no la emite, no se calcula (ya no usa `confidence`).
 - El conversor Markdown→HTML es propio (sin dependencias). Soporta lo esencial
