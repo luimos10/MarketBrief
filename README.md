@@ -805,6 +805,35 @@ mes y conteo de meses mejor/peor. Solo escribe JSON si se pasa `--output`.
 Un cambio de umbrales en producción exige PR aparte aprobado y `EVAL_VERSION`
 nuevo.
 
+### Estudio offline de pesos del bias y cortes ADX (solo lectura)
+
+`scripts/bias_weight_study.py` empareja `eval_results.jsonl` con
+`calls.jsonl` por `call_id` + activo y evalúa escenarios prefijados de pesos del
+bias y cortes ADX con **walk-forward mensual UTC** (el escenario se elige solo
+con meses anteriores; rejilla fija: baseline, `trend_heavy`,
+`momentum_heavy`, `adx_loose`, `adx_tight`, `no_adx`). La dirección predicha es
+el signo del score y el resultado es `win`/`loss`/`flat` con la banda simétrica
+`band` del evaluador.
+
+- Usa `features[activo].bias_detail` cuando existe (filas nuevas).
+- En filas legacy sin `bias_detail` reconstruye `trend`/`momentum`/`volatility`
+  desde los indicadores de `features` y solo acepta las que reproducen el score
+  guardado (±2), para no mezclar componentes ocultos (`positioning`/`sentiment`).
+- Reporta `n`, `win_rate`, IC95 de Wilson, `MUESTRA INSUFICIENTE` si `n < 30`,
+  desglose OOS por régimen ADX (`<15`, `15-25`, `25-30`, `>=30`) y tabla OOS
+  descriptiva por escenario (no se usa para elegir).
+- No modifica `output/` ni los pesos de producción; solo escribe JSON si se
+  pasa `--output`. Cualquier ajuste real de pesos exige PR aparte con
+  `BIAS_VERSION` nuevo.
+
+```powershell
+.\venv\Scripts\python.exe scripts\bias_weight_study.py
+.\venv\Scripts\python.exe scripts\bias_weight_study.py --output $env:TEMP\bias_study.json
+```
+
+`--min-train` (default 100) y `--score-tolerance` (default 2) permiten repetir
+el estudio con otros umbrales; requieren al menos dos meses con datos.
+
 ### Features por call (aprendizaje)
 
 Cada entrada nueva del logbook guarda `features` por activo (`modules/logbook.py`
