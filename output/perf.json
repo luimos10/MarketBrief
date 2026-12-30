@@ -1,223 +1,3969 @@
 {
-  "schema_version": 3,
-  "generated_at": "2026-12-30T07:31:08Z",
+  "schema_version": 10,
+  "stats_version": 2,
+  "eval_version": 10,
+  "row_count": 3553,
+  "available_eval_versions": {
+    "10": 3553,
+    "2": 756,
+    "3": 3538
+  },
+  "generated_at": "2026-12-30T14:05:07Z",
   "aggregated": {
     "overall": {
-      "hit": 257,
-      "miss": 627,
-      "skip": 3410,
+      "hit": 245,
+      "miss": 579,
+      "skip": 2729,
       "calibration": {
-        "probability": 42.6,
-        "actual": 29.1,
-        "brier": 0.2524,
-        "n": 101
+        "probability": 47.4,
+        "actual": 40.4,
+        "brier": 0.2424,
+        "n": 47,
+        "n_hits": 19,
+        "n_misses": 28
       },
-      "hit_rate": 29.1
+      "hit_rate": 29.7
     },
     "bias": {
-      "hit": 1245,
-      "miss": 2600,
-      "skip": 449,
-      "hit_rate": 32.4
+      "hit": 1004,
+      "miss": 2215,
+      "skip": 334,
+      "hit_rate": 31.2
+    },
+    "direction_all": {
+      "win": 245,
+      "loss": 244,
+      "flat": 335,
+      "n": 824,
+      "win_rate": 29.7,
+      "loss_rate": 29.6,
+      "flat_rate": 40.7,
+      "win_rate_non_flat": 50.1,
+      "win_ci95": [
+        26.7,
+        32.9
+      ],
+      "sample_insufficient": false,
+      "baselines": {
+        "always_long": {
+          "win": 253,
+          "loss": 236,
+          "flat": 335,
+          "n": 824,
+          "win_rate": 30.7,
+          "loss_rate": 28.6,
+          "flat_rate": 40.7,
+          "win_rate_non_flat": 51.7,
+          "win_ci95": [
+            27.7,
+            33.9
+          ],
+          "sample_insufficient": false
+        },
+        "previous_direction": {
+          "win": 240,
+          "loss": 245,
+          "flat": 328,
+          "n": 813,
+          "win_rate": 29.5,
+          "loss_rate": 30.1,
+          "flat_rate": 40.3,
+          "win_rate_non_flat": 49.5,
+          "win_ci95": [
+            26.5,
+            32.7
+          ],
+          "sample_insufficient": false
+        },
+        "random": {
+          "win": 244.5,
+          "loss": 244.5,
+          "flat": 335,
+          "n": 824.0,
+          "win_rate": 29.7,
+          "loss_rate": 29.7,
+          "flat_rate": 40.7,
+          "win_rate_non_flat": 50.0,
+          "win_ci95": [
+            26.7,
+            32.9
+          ],
+          "sample_insufficient": false
+        }
+      },
+      "non_overlap": {
+        "win": 104,
+        "loss": 104,
+        "flat": 145,
+        "n": 353,
+        "win_rate": 29.5,
+        "loss_rate": 29.5,
+        "flat_rate": 41.1,
+        "win_rate_non_flat": 50.0,
+        "win_ci95": [
+          24.9,
+          34.4
+        ],
+        "sample_insufficient": false,
+        "baselines": {
+          "always_long": {
+            "win": 103,
+            "loss": 105,
+            "flat": 145,
+            "n": 353,
+            "win_rate": 29.2,
+            "loss_rate": 29.7,
+            "flat_rate": 41.1,
+            "win_rate_non_flat": 49.5,
+            "win_ci95": [
+              24.7,
+              34.1
+            ],
+            "sample_insufficient": false
+          },
+          "previous_direction": {
+            "win": 96,
+            "loss": 108,
+            "flat": 138,
+            "n": 342,
+            "win_rate": 28.1,
+            "loss_rate": 31.6,
+            "flat_rate": 40.4,
+            "win_rate_non_flat": 47.1,
+            "win_ci95": [
+              23.6,
+              33.1
+            ],
+            "sample_insufficient": false
+          },
+          "random": {
+            "win": 104.0,
+            "loss": 104.0,
+            "flat": 145,
+            "n": 353.0,
+            "win_rate": 29.5,
+            "loss_rate": 29.5,
+            "flat_rate": 41.1,
+            "win_rate_non_flat": 50.0,
+            "win_ci95": [
+              24.9,
+              34.4
+            ],
+            "sample_insufficient": false
+          }
+        },
+        "rule": "union_greedy_no_overlap_by_asset",
+        "n_calls": 824,
+        "n_eff": 353
+      }
+    },
+    "direction_filled": {
+      "win": 61,
+      "loss": 126,
+      "flat": 92,
+      "n": 279,
+      "win_rate": 21.9,
+      "loss_rate": 45.2,
+      "flat_rate": 33.0,
+      "win_rate_non_flat": 32.6,
+      "win_ci95": [
+        17.4,
+        27.1
+      ],
+      "sample_insufficient": false,
+      "baselines": {
+        "always_long": {
+          "win": 42,
+          "loss": 145,
+          "flat": 92,
+          "n": 279,
+          "win_rate": 15.1,
+          "loss_rate": 52.0,
+          "flat_rate": 33.0,
+          "win_rate_non_flat": 22.5,
+          "win_ci95": [
+            11.3,
+            19.7
+          ],
+          "sample_insufficient": false
+        },
+        "previous_direction": {
+          "win": 60,
+          "loss": 127,
+          "flat": 90,
+          "n": 277,
+          "win_rate": 21.7,
+          "loss_rate": 45.8,
+          "flat_rate": 32.5,
+          "win_rate_non_flat": 32.1,
+          "win_ci95": [
+            17.2,
+            26.9
+          ],
+          "sample_insufficient": false
+        },
+        "random": {
+          "win": 93.5,
+          "loss": 93.5,
+          "flat": 92,
+          "n": 279.0,
+          "win_rate": 33.5,
+          "loss_rate": 33.5,
+          "flat_rate": 33.0,
+          "win_rate_non_flat": 50.0,
+          "win_ci95": [
+            28.2,
+            39.2
+          ],
+          "sample_insufficient": false
+        }
+      },
+      "non_overlap": {
+        "win": 32,
+        "loss": 68,
+        "flat": 60,
+        "n": 160,
+        "win_rate": 20.0,
+        "loss_rate": 42.5,
+        "flat_rate": 37.5,
+        "win_rate_non_flat": 32.0,
+        "win_ci95": [
+          14.5,
+          26.9
+        ],
+        "sample_insufficient": false,
+        "baselines": {
+          "always_long": {
+            "win": 19,
+            "loss": 81,
+            "flat": 60,
+            "n": 160,
+            "win_rate": 11.9,
+            "loss_rate": 50.6,
+            "flat_rate": 37.5,
+            "win_rate_non_flat": 19.0,
+            "win_ci95": [
+              7.7,
+              17.8
+            ],
+            "sample_insufficient": false
+          },
+          "previous_direction": {
+            "win": 31,
+            "loss": 69,
+            "flat": 58,
+            "n": 158,
+            "win_rate": 19.6,
+            "loss_rate": 43.7,
+            "flat_rate": 36.7,
+            "win_rate_non_flat": 31.0,
+            "win_ci95": [
+              14.2,
+              26.5
+            ],
+            "sample_insufficient": false
+          },
+          "random": {
+            "win": 50.0,
+            "loss": 50.0,
+            "flat": 60,
+            "n": 160.0,
+            "win_rate": 31.2,
+            "loss_rate": 31.2,
+            "flat_rate": 37.5,
+            "win_rate_non_flat": 50.0,
+            "win_ci95": [
+              24.6,
+              38.8
+            ],
+            "sample_insufficient": false
+          }
+        },
+        "rule": "union_greedy_no_overlap_by_asset",
+        "n_calls": 279,
+        "n_eff": 160
+      }
     },
     "by_asset": {
       "BTC": {
-        "hit": 35,
-        "miss": 94,
-        "skip": 316,
-        "hit_rate": 27.1,
+        "hit": 29,
+        "miss": 85,
+        "skip": 269,
+        "hit_rate": 25.4,
         "execution": {
-          "tp1": 1,
-          "tp2": 0,
-          "stop": 22,
-          "no_fill": 50,
+          "tp1": 0,
+          "stop": 20,
+          "no_fill": 45,
           "pending": 0,
-          "none": 45,
-          "r_mean": -1.126,
-          "n_r": 23
+          "none": 38,
+          "r_mean": -0.278,
+          "n_r": 58
+        },
+        "direction_all": {
+          "win": 29,
+          "loss": 29,
+          "flat": 56,
+          "n": 114,
+          "win_rate": 25.4,
+          "loss_rate": 25.4,
+          "flat_rate": 49.1,
+          "win_rate_non_flat": 50.0,
+          "win_ci95": [
+            18.3,
+            34.1
+          ],
+          "sample_insufficient": false,
+          "baselines": {
+            "always_long": {
+              "win": 18,
+              "loss": 40,
+              "flat": 56,
+              "n": 114,
+              "win_rate": 15.8,
+              "loss_rate": 35.1,
+              "flat_rate": 49.1,
+              "win_rate_non_flat": 31.0,
+              "win_ci95": [
+                10.2,
+                23.6
+              ],
+              "sample_insufficient": false
+            },
+            "previous_direction": {
+              "win": 28,
+              "loss": 30,
+              "flat": 55,
+              "n": 113,
+              "win_rate": 24.8,
+              "loss_rate": 26.5,
+              "flat_rate": 48.7,
+              "win_rate_non_flat": 48.3,
+              "win_ci95": [
+                17.7,
+                33.5
+              ],
+              "sample_insufficient": false
+            },
+            "random": {
+              "win": 29.0,
+              "loss": 29.0,
+              "flat": 56,
+              "n": 114.0,
+              "win_rate": 25.4,
+              "loss_rate": 25.4,
+              "flat_rate": 49.1,
+              "win_rate_non_flat": 50.0,
+              "win_ci95": [
+                18.3,
+                34.1
+              ],
+              "sample_insufficient": false
+            }
+          },
+          "non_overlap": {
+            "win": 14,
+            "loss": 10,
+            "flat": 27,
+            "n": 51,
+            "win_rate": 27.5,
+            "loss_rate": 19.6,
+            "flat_rate": 52.9,
+            "win_rate_non_flat": 58.3,
+            "win_ci95": [
+              17.1,
+              40.9
+            ],
+            "sample_insufficient": false,
+            "baselines": {
+              "always_long": {
+                "win": 7,
+                "loss": 17,
+                "flat": 27,
+                "n": 51,
+                "win_rate": 13.7,
+                "loss_rate": 33.3,
+                "flat_rate": 52.9,
+                "win_rate_non_flat": 29.2,
+                "win_ci95": [
+                  6.8,
+                  25.7
+                ],
+                "sample_insufficient": false
+              },
+              "previous_direction": {
+                "win": 12,
+                "loss": 12,
+                "flat": 26,
+                "n": 50,
+                "win_rate": 24.0,
+                "loss_rate": 24.0,
+                "flat_rate": 52.0,
+                "win_rate_non_flat": 50.0,
+                "win_ci95": [
+                  14.3,
+                  37.4
+                ],
+                "sample_insufficient": false
+              },
+              "random": {
+                "win": 12.0,
+                "loss": 12.0,
+                "flat": 27,
+                "n": 51.0,
+                "win_rate": 23.5,
+                "loss_rate": 23.5,
+                "flat_rate": 52.9,
+                "win_rate_non_flat": 50.0,
+                "win_ci95": [
+                  14.0,
+                  36.8
+                ],
+                "sample_insufficient": false
+              }
+            },
+            "rule": "greedy_no_overlap_by_asset",
+            "n_calls": 114,
+            "n_eff": 51
+          }
+        },
+        "direction_filled": {
+          "win": 18,
+          "loss": 18,
+          "flat": 22,
+          "n": 58,
+          "win_rate": 31.0,
+          "loss_rate": 31.0,
+          "flat_rate": 37.9,
+          "win_rate_non_flat": 50.0,
+          "win_ci95": [
+            20.6,
+            43.8
+          ],
+          "sample_insufficient": false,
+          "baselines": {
+            "always_long": {
+              "win": 5,
+              "loss": 31,
+              "flat": 22,
+              "n": 58,
+              "win_rate": 8.6,
+              "loss_rate": 53.4,
+              "flat_rate": 37.9,
+              "win_rate_non_flat": 13.9,
+              "win_ci95": [
+                3.7,
+                18.6
+              ],
+              "sample_insufficient": false
+            },
+            "previous_direction": {
+              "win": 19,
+              "loss": 17,
+              "flat": 22,
+              "n": 58,
+              "win_rate": 32.8,
+              "loss_rate": 29.3,
+              "flat_rate": 37.9,
+              "win_rate_non_flat": 52.8,
+              "win_ci95": [
+                22.1,
+                45.6
+              ],
+              "sample_insufficient": false
+            },
+            "random": {
+              "win": 18.0,
+              "loss": 18.0,
+              "flat": 22,
+              "n": 58.0,
+              "win_rate": 31.0,
+              "loss_rate": 31.0,
+              "flat_rate": 37.9,
+              "win_rate_non_flat": 50.0,
+              "win_ci95": [
+                20.6,
+                43.8
+              ],
+              "sample_insufficient": false
+            }
+          },
+          "non_overlap": {
+            "win": 9,
+            "loss": 9,
+            "flat": 13,
+            "n": 31,
+            "win_rate": 29.0,
+            "loss_rate": 29.0,
+            "flat_rate": 41.9,
+            "win_rate_non_flat": 50.0,
+            "win_ci95": [
+              16.1,
+              46.6
+            ],
+            "sample_insufficient": false,
+            "baselines": {
+              "always_long": {
+                "win": 1,
+                "loss": 17,
+                "flat": 13,
+                "n": 31,
+                "win_rate": 3.2,
+                "loss_rate": 54.8,
+                "flat_rate": 41.9,
+                "win_rate_non_flat": 5.6,
+                "win_ci95": [
+                  0.6,
+                  16.2
+                ],
+                "sample_insufficient": false
+              },
+              "previous_direction": {
+                "win": 9,
+                "loss": 9,
+                "flat": 13,
+                "n": 31,
+                "win_rate": 29.0,
+                "loss_rate": 29.0,
+                "flat_rate": 41.9,
+                "win_rate_non_flat": 50.0,
+                "win_ci95": [
+                  16.1,
+                  46.6
+                ],
+                "sample_insufficient": false
+              },
+              "random": {
+                "win": 9.0,
+                "loss": 9.0,
+                "flat": 13,
+                "n": 31.0,
+                "win_rate": 29.0,
+                "loss_rate": 29.0,
+                "flat_rate": 41.9,
+                "win_rate_non_flat": 50.0,
+                "win_ci95": [
+                  16.1,
+                  46.6
+                ],
+                "sample_insufficient": false
+              }
+            },
+            "rule": "greedy_no_overlap_by_asset",
+            "n_calls": 58,
+            "n_eff": 31
+          }
         }
       },
       "ETH": {
-        "hit": 1,
-        "miss": 16,
-        "skip": 149,
-        "hit_rate": 5.9,
+        "hit": 2,
+        "miss": 13,
+        "skip": 89,
+        "hit_rate": 13.3,
         "execution": {
           "tp1": 0,
-          "tp2": 0,
-          "stop": 1,
-          "no_fill": 3,
+          "stop": 0,
+          "no_fill": 2,
           "pending": 0,
           "none": 0,
-          "r_mean": -1.048,
-          "n_r": 1
+          "r_mean": null,
+          "n_r": 0
+        },
+        "direction_all": {
+          "win": 2,
+          "loss": 3,
+          "flat": 10,
+          "n": 15,
+          "win_rate": 13.3,
+          "loss_rate": 20.0,
+          "flat_rate": 66.7,
+          "win_rate_non_flat": 40.0,
+          "win_ci95": [
+            3.7,
+            37.9
+          ],
+          "sample_insufficient": true,
+          "baselines": {
+            "always_long": {
+              "win": 2,
+              "loss": 3,
+              "flat": 10,
+              "n": 15,
+              "win_rate": 13.3,
+              "loss_rate": 20.0,
+              "flat_rate": 66.7,
+              "win_rate_non_flat": 40.0,
+              "win_ci95": [
+                3.7,
+                37.9
+              ],
+              "sample_insufficient": true
+            },
+            "previous_direction": {
+              "win": 2,
+              "loss": 3,
+              "flat": 9,
+              "n": 14,
+              "win_rate": 14.3,
+              "loss_rate": 21.4,
+              "flat_rate": 64.3,
+              "win_rate_non_flat": 40.0,
+              "win_ci95": [
+                4.0,
+                39.9
+              ],
+              "sample_insufficient": true
+            },
+            "random": {
+              "win": 2.5,
+              "loss": 2.5,
+              "flat": 10,
+              "n": 15.0,
+              "win_rate": 16.7,
+              "loss_rate": 16.7,
+              "flat_rate": 66.7,
+              "win_rate_non_flat": 50.0,
+              "win_ci95": [
+                5.3,
+                41.6
+              ],
+              "sample_insufficient": true
+            }
+          },
+          "non_overlap": {
+            "win": 0,
+            "loss": 2,
+            "flat": 5,
+            "n": 7,
+            "win_rate": 0.0,
+            "loss_rate": 28.6,
+            "flat_rate": 71.4,
+            "win_rate_non_flat": 0.0,
+            "win_ci95": [
+              0.0,
+              35.4
+            ],
+            "sample_insufficient": true,
+            "baselines": {
+              "always_long": {
+                "win": 0,
+                "loss": 2,
+                "flat": 5,
+                "n": 7,
+                "win_rate": 0.0,
+                "loss_rate": 28.6,
+                "flat_rate": 71.4,
+                "win_rate_non_flat": 0.0,
+                "win_ci95": [
+                  0.0,
+                  35.4
+                ],
+                "sample_insufficient": true
+              },
+              "previous_direction": {
+                "win": 0,
+                "loss": 2,
+                "flat": 4,
+                "n": 6,
+                "win_rate": 0.0,
+                "loss_rate": 33.3,
+                "flat_rate": 66.7,
+                "win_rate_non_flat": 0.0,
+                "win_ci95": [
+                  0.0,
+                  39.0
+                ],
+                "sample_insufficient": true
+              },
+              "random": {
+                "win": 1.0,
+                "loss": 1.0,
+                "flat": 5,
+                "n": 7.0,
+                "win_rate": 14.3,
+                "loss_rate": 14.3,
+                "flat_rate": 71.4,
+                "win_rate_non_flat": 50.0,
+                "win_ci95": [
+                  2.6,
+                  51.3
+                ],
+                "sample_insufficient": true
+              }
+            },
+            "rule": "greedy_no_overlap_by_asset",
+            "n_calls": 15,
+            "n_eff": 7
+          }
+        },
+        "direction_filled": {
+          "win": 0,
+          "loss": 0,
+          "flat": 0,
+          "n": 0,
+          "win_rate": null,
+          "loss_rate": null,
+          "flat_rate": null,
+          "win_rate_non_flat": null,
+          "win_ci95": null,
+          "sample_insufficient": true,
+          "baselines": {
+            "always_long": {
+              "win": 0,
+              "loss": 0,
+              "flat": 0,
+              "n": 0,
+              "win_rate": null,
+              "loss_rate": null,
+              "flat_rate": null,
+              "win_rate_non_flat": null,
+              "win_ci95": null,
+              "sample_insufficient": true
+            },
+            "previous_direction": {
+              "win": 0,
+              "loss": 0,
+              "flat": 0,
+              "n": 0,
+              "win_rate": null,
+              "loss_rate": null,
+              "flat_rate": null,
+              "win_rate_non_flat": null,
+              "win_ci95": null,
+              "sample_insufficient": true
+            },
+            "random": {
+              "win": 0.0,
+              "loss": 0.0,
+              "flat": 0,
+              "n": 0.0,
+              "win_rate": null,
+              "loss_rate": null,
+              "flat_rate": null,
+              "win_rate_non_flat": null,
+              "win_ci95": null,
+              "sample_insufficient": true
+            }
+          },
+          "non_overlap": {
+            "win": 0,
+            "loss": 0,
+            "flat": 0,
+            "n": 0,
+            "win_rate": null,
+            "loss_rate": null,
+            "flat_rate": null,
+            "win_rate_non_flat": null,
+            "win_ci95": null,
+            "sample_insufficient": true,
+            "baselines": {
+              "always_long": {
+                "win": 0,
+                "loss": 0,
+                "flat": 0,
+                "n": 0,
+                "win_rate": null,
+                "loss_rate": null,
+                "flat_rate": null,
+                "win_rate_non_flat": null,
+                "win_ci95": null,
+                "sample_insufficient": true
+              },
+              "previous_direction": {
+                "win": 0,
+                "loss": 0,
+                "flat": 0,
+                "n": 0,
+                "win_rate": null,
+                "loss_rate": null,
+                "flat_rate": null,
+                "win_rate_non_flat": null,
+                "win_ci95": null,
+                "sample_insufficient": true
+              },
+              "random": {
+                "win": 0.0,
+                "loss": 0.0,
+                "flat": 0,
+                "n": 0.0,
+                "win_rate": null,
+                "loss_rate": null,
+                "flat_rate": null,
+                "win_rate_non_flat": null,
+                "win_ci95": null,
+                "sample_insufficient": true
+              }
+            },
+            "rule": "greedy_no_overlap_by_asset",
+            "n_calls": 0,
+            "n_eff": 0
+          }
         }
       },
       "GOLD": {
-        "hit": 33,
-        "miss": 90,
-        "skip": 322,
-        "hit_rate": 26.8,
+        "hit": 27,
+        "miss": 79,
+        "skip": 277,
+        "hit_rate": 25.5,
         "execution": {
-          "tp1": 2,
-          "tp2": 0,
-          "stop": 9,
-          "no_fill": 65,
+          "tp1": 0,
+          "stop": 7,
+          "no_fill": 59,
           "pending": 0,
-          "none": 33,
-          "r_mean": -0.766,
-          "n_r": 11
+          "none": 26,
+          "r_mean": -0.074,
+          "n_r": 33
+        },
+        "direction_all": {
+          "win": 27,
+          "loss": 48,
+          "flat": 31,
+          "n": 106,
+          "win_rate": 25.5,
+          "loss_rate": 45.3,
+          "flat_rate": 29.2,
+          "win_rate_non_flat": 36.0,
+          "win_ci95": [
+            18.1,
+            34.5
+          ],
+          "sample_insufficient": false,
+          "baselines": {
+            "always_long": {
+              "win": 45,
+              "loss": 30,
+              "flat": 31,
+              "n": 106,
+              "win_rate": 42.5,
+              "loss_rate": 28.3,
+              "flat_rate": 29.2,
+              "win_rate_non_flat": 60.0,
+              "win_ci95": [
+                33.5,
+                52.0
+              ],
+              "sample_insufficient": false
+            },
+            "previous_direction": {
+              "win": 29,
+              "loss": 46,
+              "flat": 30,
+              "n": 105,
+              "win_rate": 27.6,
+              "loss_rate": 43.8,
+              "flat_rate": 28.6,
+              "win_rate_non_flat": 38.7,
+              "win_ci95": [
+                20.0,
+                36.8
+              ],
+              "sample_insufficient": false
+            },
+            "random": {
+              "win": 37.5,
+              "loss": 37.5,
+              "flat": 31,
+              "n": 106.0,
+              "win_rate": 35.4,
+              "loss_rate": 35.4,
+              "flat_rate": 29.2,
+              "win_rate_non_flat": 50.0,
+              "win_ci95": [
+                26.9,
+                44.8
+              ],
+              "sample_insufficient": false
+            }
+          },
+          "non_overlap": {
+            "win": 13,
+            "loss": 21,
+            "flat": 18,
+            "n": 52,
+            "win_rate": 25.0,
+            "loss_rate": 40.4,
+            "flat_rate": 34.6,
+            "win_rate_non_flat": 38.2,
+            "win_ci95": [
+              15.2,
+              38.2
+            ],
+            "sample_insufficient": false,
+            "baselines": {
+              "always_long": {
+                "win": 20,
+                "loss": 14,
+                "flat": 18,
+                "n": 52,
+                "win_rate": 38.5,
+                "loss_rate": 26.9,
+                "flat_rate": 34.6,
+                "win_rate_non_flat": 58.8,
+                "win_ci95": [
+                  26.5,
+                  52.0
+                ],
+                "sample_insufficient": false
+              },
+              "previous_direction": {
+                "win": 15,
+                "loss": 19,
+                "flat": 17,
+                "n": 51,
+                "win_rate": 29.4,
+                "loss_rate": 37.3,
+                "flat_rate": 33.3,
+                "win_rate_non_flat": 44.1,
+                "win_ci95": [
+                  18.7,
+                  43.0
+                ],
+                "sample_insufficient": false
+              },
+              "random": {
+                "win": 17.0,
+                "loss": 17.0,
+                "flat": 18,
+                "n": 52.0,
+                "win_rate": 32.7,
+                "loss_rate": 32.7,
+                "flat_rate": 34.6,
+                "win_rate_non_flat": 50.0,
+                "win_ci95": [
+                  21.5,
+                  46.2
+                ],
+                "sample_insufficient": false
+              }
+            },
+            "rule": "greedy_no_overlap_by_asset",
+            "n_calls": 106,
+            "n_eff": 52
+          }
+        },
+        "direction_filled": {
+          "win": 8,
+          "loss": 14,
+          "flat": 11,
+          "n": 33,
+          "win_rate": 24.2,
+          "loss_rate": 42.4,
+          "flat_rate": 33.3,
+          "win_rate_non_flat": 36.4,
+          "win_ci95": [
+            12.8,
+            41.0
+          ],
+          "sample_insufficient": false,
+          "baselines": {
+            "always_long": {
+              "win": 6,
+              "loss": 16,
+              "flat": 11,
+              "n": 33,
+              "win_rate": 18.2,
+              "loss_rate": 48.5,
+              "flat_rate": 33.3,
+              "win_rate_non_flat": 27.3,
+              "win_ci95": [
+                8.6,
+                34.4
+              ],
+              "sample_insufficient": false
+            },
+            "previous_direction": {
+              "win": 8,
+              "loss": 14,
+              "flat": 10,
+              "n": 32,
+              "win_rate": 25.0,
+              "loss_rate": 43.8,
+              "flat_rate": 31.2,
+              "win_rate_non_flat": 36.4,
+              "win_ci95": [
+                13.3,
+                42.1
+              ],
+              "sample_insufficient": false
+            },
+            "random": {
+              "win": 11.0,
+              "loss": 11.0,
+              "flat": 11,
+              "n": 33.0,
+              "win_rate": 33.3,
+              "loss_rate": 33.3,
+              "flat_rate": 33.3,
+              "win_rate_non_flat": 50.0,
+              "win_ci95": [
+                19.8,
+                50.4
+              ],
+              "sample_insufficient": false
+            }
+          },
+          "non_overlap": {
+            "win": 6,
+            "loss": 5,
+            "flat": 7,
+            "n": 18,
+            "win_rate": 33.3,
+            "loss_rate": 27.8,
+            "flat_rate": 38.9,
+            "win_rate_non_flat": 54.5,
+            "win_ci95": [
+              16.3,
+              56.3
+            ],
+            "sample_insufficient": true,
+            "baselines": {
+              "always_long": {
+                "win": 3,
+                "loss": 8,
+                "flat": 7,
+                "n": 18,
+                "win_rate": 16.7,
+                "loss_rate": 44.4,
+                "flat_rate": 38.9,
+                "win_rate_non_flat": 27.3,
+                "win_ci95": [
+                  5.8,
+                  39.2
+                ],
+                "sample_insufficient": true
+              },
+              "previous_direction": {
+                "win": 6,
+                "loss": 5,
+                "flat": 6,
+                "n": 17,
+                "win_rate": 35.3,
+                "loss_rate": 29.4,
+                "flat_rate": 35.3,
+                "win_rate_non_flat": 54.5,
+                "win_ci95": [
+                  17.3,
+                  58.7
+                ],
+                "sample_insufficient": true
+              },
+              "random": {
+                "win": 5.5,
+                "loss": 5.5,
+                "flat": 7,
+                "n": 18.0,
+                "win_rate": 30.6,
+                "loss_rate": 30.6,
+                "flat_rate": 38.9,
+                "win_rate_non_flat": 50.0,
+                "win_ci95": [
+                  14.4,
+                  53.6
+                ],
+                "sample_insufficient": true
+              }
+            },
+            "rule": "greedy_no_overlap_by_asset",
+            "n_calls": 33,
+            "n_eff": 18
+          }
         }
       },
       "NASDAQ": {
-        "hit": 59,
-        "miss": 129,
-        "skip": 257,
-        "hit_rate": 31.4,
+        "hit": 61,
+        "miss": 122,
+        "skip": 200,
+        "hit_rate": 33.3,
         "execution": {
           "tp1": 1,
-          "tp2": 0,
-          "stop": 20,
-          "no_fill": 89,
+          "stop": 17,
+          "no_fill": 86,
           "pending": 0,
           "none": 38,
-          "r_mean": -0.965,
-          "n_r": 21
+          "r_mean": -0.305,
+          "n_r": 56
+        },
+        "direction_all": {
+          "win": 61,
+          "loss": 56,
+          "flat": 66,
+          "n": 183,
+          "win_rate": 33.3,
+          "loss_rate": 30.6,
+          "flat_rate": 36.1,
+          "win_rate_non_flat": 52.1,
+          "win_ci95": [
+            26.9,
+            40.4
+          ],
+          "sample_insufficient": false,
+          "baselines": {
+            "always_long": {
+              "win": 62,
+              "loss": 55,
+              "flat": 66,
+              "n": 183,
+              "win_rate": 33.9,
+              "loss_rate": 30.1,
+              "flat_rate": 36.1,
+              "win_rate_non_flat": 53.0,
+              "win_ci95": [
+                27.4,
+                41.0
+              ],
+              "sample_insufficient": false
+            },
+            "previous_direction": {
+              "win": 59,
+              "loss": 58,
+              "flat": 65,
+              "n": 182,
+              "win_rate": 32.4,
+              "loss_rate": 31.9,
+              "flat_rate": 35.7,
+              "win_rate_non_flat": 50.4,
+              "win_ci95": [
+                26.0,
+                39.5
+              ],
+              "sample_insufficient": false
+            },
+            "random": {
+              "win": 58.5,
+              "loss": 58.5,
+              "flat": 66,
+              "n": 183.0,
+              "win_rate": 32.0,
+              "loss_rate": 32.0,
+              "flat_rate": 36.1,
+              "win_rate_non_flat": 50.0,
+              "win_ci95": [
+                25.6,
+                39.0
+              ],
+              "sample_insufficient": false
+            }
+          },
+          "non_overlap": {
+            "win": 25,
+            "loss": 22,
+            "flat": 27,
+            "n": 74,
+            "win_rate": 33.8,
+            "loss_rate": 29.7,
+            "flat_rate": 36.5,
+            "win_rate_non_flat": 53.2,
+            "win_ci95": [
+              24.0,
+              45.1
+            ],
+            "sample_insufficient": false,
+            "baselines": {
+              "always_long": {
+                "win": 25,
+                "loss": 22,
+                "flat": 27,
+                "n": 74,
+                "win_rate": 33.8,
+                "loss_rate": 29.7,
+                "flat_rate": 36.5,
+                "win_rate_non_flat": 53.2,
+                "win_ci95": [
+                  24.0,
+                  45.1
+                ],
+                "sample_insufficient": false
+              },
+              "previous_direction": {
+                "win": 23,
+                "loss": 24,
+                "flat": 26,
+                "n": 73,
+                "win_rate": 31.5,
+                "loss_rate": 32.9,
+                "flat_rate": 35.6,
+                "win_rate_non_flat": 48.9,
+                "win_ci95": [
+                  22.0,
+                  42.9
+                ],
+                "sample_insufficient": false
+              },
+              "random": {
+                "win": 23.5,
+                "loss": 23.5,
+                "flat": 27,
+                "n": 74.0,
+                "win_rate": 31.8,
+                "loss_rate": 31.8,
+                "flat_rate": 36.5,
+                "win_rate_non_flat": 50.0,
+                "win_ci95": [
+                  22.3,
+                  43.0
+                ],
+                "sample_insufficient": false
+              }
+            },
+            "rule": "greedy_no_overlap_by_asset",
+            "n_calls": 183,
+            "n_eff": 74
+          }
+        },
+        "direction_filled": {
+          "win": 6,
+          "loss": 35,
+          "flat": 15,
+          "n": 56,
+          "win_rate": 10.7,
+          "loss_rate": 62.5,
+          "flat_rate": 26.8,
+          "win_rate_non_flat": 14.6,
+          "win_ci95": [
+            5.0,
+            21.5
+          ],
+          "sample_insufficient": false,
+          "baselines": {
+            "always_long": {
+              "win": 5,
+              "loss": 36,
+              "flat": 15,
+              "n": 56,
+              "win_rate": 8.9,
+              "loss_rate": 64.3,
+              "flat_rate": 26.8,
+              "win_rate_non_flat": 12.2,
+              "win_ci95": [
+                3.9,
+                19.3
+              ],
+              "sample_insufficient": false
+            },
+            "previous_direction": {
+              "win": 5,
+              "loss": 36,
+              "flat": 15,
+              "n": 56,
+              "win_rate": 8.9,
+              "loss_rate": 64.3,
+              "flat_rate": 26.8,
+              "win_rate_non_flat": 12.2,
+              "win_ci95": [
+                3.9,
+                19.3
+              ],
+              "sample_insufficient": false
+            },
+            "random": {
+              "win": 20.5,
+              "loss": 20.5,
+              "flat": 15,
+              "n": 56.0,
+              "win_rate": 36.6,
+              "loss_rate": 36.6,
+              "flat_rate": 26.8,
+              "win_rate_non_flat": 50.0,
+              "win_ci95": [
+                25.2,
+                49.7
+              ],
+              "sample_insufficient": false
+            }
+          },
+          "non_overlap": {
+            "win": 4,
+            "loss": 19,
+            "flat": 9,
+            "n": 32,
+            "win_rate": 12.5,
+            "loss_rate": 59.4,
+            "flat_rate": 28.1,
+            "win_rate_non_flat": 17.4,
+            "win_ci95": [
+              5.0,
+              28.1
+            ],
+            "sample_insufficient": false,
+            "baselines": {
+              "always_long": {
+                "win": 3,
+                "loss": 20,
+                "flat": 9,
+                "n": 32,
+                "win_rate": 9.4,
+                "loss_rate": 62.5,
+                "flat_rate": 28.1,
+                "win_rate_non_flat": 13.0,
+                "win_ci95": [
+                  3.2,
+                  24.2
+                ],
+                "sample_insufficient": false
+              },
+              "previous_direction": {
+                "win": 3,
+                "loss": 20,
+                "flat": 9,
+                "n": 32,
+                "win_rate": 9.4,
+                "loss_rate": 62.5,
+                "flat_rate": 28.1,
+                "win_rate_non_flat": 13.0,
+                "win_ci95": [
+                  3.2,
+                  24.2
+                ],
+                "sample_insufficient": false
+              },
+              "random": {
+                "win": 11.5,
+                "loss": 11.5,
+                "flat": 9,
+                "n": 32.0,
+                "win_rate": 35.9,
+                "loss_rate": 35.9,
+                "flat_rate": 28.1,
+                "win_rate_non_flat": 50.0,
+                "win_ci95": [
+                  21.7,
+                  53.2
+                ],
+                "sample_insufficient": false
+              }
+            },
+            "rule": "greedy_no_overlap_by_asset",
+            "n_calls": 56,
+            "n_eff": 32
+          }
         }
       },
       "OIL": {
-        "hit": 74,
-        "miss": 125,
-        "skip": 245,
-        "hit_rate": 37.2,
+        "hit": 77,
+        "miss": 123,
+        "skip": 182,
+        "hit_rate": 38.5,
         "execution": {
           "tp1": 2,
-          "tp2": 0,
-          "stop": 30,
-          "no_fill": 75,
+          "stop": 28,
+          "no_fill": 77,
           "pending": 0,
-          "none": 48,
-          "r_mean": -0.952,
-          "n_r": 32
+          "none": 49,
+          "r_mean": -0.186,
+          "n_r": 79
+        },
+        "direction_all": {
+          "win": 77,
+          "loss": 65,
+          "flat": 58,
+          "n": 200,
+          "win_rate": 38.5,
+          "loss_rate": 32.5,
+          "flat_rate": 29.0,
+          "win_rate_non_flat": 54.2,
+          "win_ci95": [
+            32.0,
+            45.4
+          ],
+          "sample_insufficient": false,
+          "baselines": {
+            "always_long": {
+              "win": 76,
+              "loss": 66,
+              "flat": 58,
+              "n": 200,
+              "win_rate": 38.0,
+              "loss_rate": 33.0,
+              "flat_rate": 29.0,
+              "win_rate_non_flat": 53.5,
+              "win_ci95": [
+                31.6,
+                44.9
+              ],
+              "sample_insufficient": false
+            },
+            "previous_direction": {
+              "win": 74,
+              "loss": 67,
+              "flat": 58,
+              "n": 199,
+              "win_rate": 37.2,
+              "loss_rate": 33.7,
+              "flat_rate": 29.1,
+              "win_rate_non_flat": 52.5,
+              "win_ci95": [
+                30.8,
+                44.1
+              ],
+              "sample_insufficient": false
+            },
+            "random": {
+              "win": 71.0,
+              "loss": 71.0,
+              "flat": 58,
+              "n": 200.0,
+              "win_rate": 35.5,
+              "loss_rate": 35.5,
+              "flat_rate": 29.0,
+              "win_rate_non_flat": 50.0,
+              "win_ci95": [
+                29.2,
+                42.3
+              ],
+              "sample_insufficient": false
+            }
+          },
+          "non_overlap": {
+            "win": 29,
+            "loss": 28,
+            "flat": 25,
+            "n": 82,
+            "win_rate": 35.4,
+            "loss_rate": 34.1,
+            "flat_rate": 30.5,
+            "win_rate_non_flat": 50.9,
+            "win_ci95": [
+              25.9,
+              46.2
+            ],
+            "sample_insufficient": false,
+            "baselines": {
+              "always_long": {
+                "win": 27,
+                "loss": 30,
+                "flat": 25,
+                "n": 82,
+                "win_rate": 32.9,
+                "loss_rate": 36.6,
+                "flat_rate": 30.5,
+                "win_rate_non_flat": 47.4,
+                "win_ci95": [
+                  23.7,
+                  43.7
+                ],
+                "sample_insufficient": false
+              },
+              "previous_direction": {
+                "win": 25,
+                "loss": 31,
+                "flat": 25,
+                "n": 81,
+                "win_rate": 30.9,
+                "loss_rate": 38.3,
+                "flat_rate": 30.9,
+                "win_rate_non_flat": 44.6,
+                "win_ci95": [
+                  21.9,
+                  41.6
+                ],
+                "sample_insufficient": false
+              },
+              "random": {
+                "win": 28.5,
+                "loss": 28.5,
+                "flat": 25,
+                "n": 82.0,
+                "win_rate": 34.8,
+                "loss_rate": 34.8,
+                "flat_rate": 30.5,
+                "win_rate_non_flat": 50.0,
+                "win_ci95": [
+                  25.3,
+                  45.5
+                ],
+                "sample_insufficient": false
+              }
+            },
+            "rule": "greedy_no_overlap_by_asset",
+            "n_calls": 200,
+            "n_eff": 82
+          }
+        },
+        "direction_filled": {
+          "win": 24,
+          "loss": 35,
+          "flat": 20,
+          "n": 79,
+          "win_rate": 30.4,
+          "loss_rate": 44.3,
+          "flat_rate": 25.3,
+          "win_rate_non_flat": 40.7,
+          "win_ci95": [
+            21.3,
+            41.2
+          ],
+          "sample_insufficient": false,
+          "baselines": {
+            "always_long": {
+              "win": 23,
+              "loss": 36,
+              "flat": 20,
+              "n": 79,
+              "win_rate": 29.1,
+              "loss_rate": 45.6,
+              "flat_rate": 25.3,
+              "win_rate_non_flat": 39.0,
+              "win_ci95": [
+                20.3,
+                39.9
+              ],
+              "sample_insufficient": false
+            },
+            "previous_direction": {
+              "win": 25,
+              "loss": 34,
+              "flat": 20,
+              "n": 79,
+              "win_rate": 31.6,
+              "loss_rate": 43.0,
+              "flat_rate": 25.3,
+              "win_rate_non_flat": 42.4,
+              "win_ci95": [
+                22.4,
+                42.5
+              ],
+              "sample_insufficient": false
+            },
+            "random": {
+              "win": 29.5,
+              "loss": 29.5,
+              "flat": 20,
+              "n": 79.0,
+              "win_rate": 37.3,
+              "loss_rate": 37.3,
+              "flat_rate": 25.3,
+              "win_rate_non_flat": 50.0,
+              "win_ci95": [
+                27.5,
+                48.4
+              ],
+              "sample_insufficient": false
+            }
+          },
+          "non_overlap": {
+            "win": 9,
+            "loss": 22,
+            "flat": 14,
+            "n": 45,
+            "win_rate": 20.0,
+            "loss_rate": 48.9,
+            "flat_rate": 31.1,
+            "win_rate_non_flat": 29.0,
+            "win_ci95": [
+              10.9,
+              33.8
+            ],
+            "sample_insufficient": false,
+            "baselines": {
+              "always_long": {
+                "win": 10,
+                "loss": 21,
+                "flat": 14,
+                "n": 45,
+                "win_rate": 22.2,
+                "loss_rate": 46.7,
+                "flat_rate": 31.1,
+                "win_rate_non_flat": 32.3,
+                "win_ci95": [
+                  12.5,
+                  36.3
+                ],
+                "sample_insufficient": false
+              },
+              "previous_direction": {
+                "win": 11,
+                "loss": 20,
+                "flat": 14,
+                "n": 45,
+                "win_rate": 24.4,
+                "loss_rate": 44.4,
+                "flat_rate": 31.1,
+                "win_rate_non_flat": 35.5,
+                "win_ci95": [
+                  14.2,
+                  38.7
+                ],
+                "sample_insufficient": false
+              },
+              "random": {
+                "win": 15.5,
+                "loss": 15.5,
+                "flat": 14,
+                "n": 45.0,
+                "win_rate": 34.4,
+                "loss_rate": 34.4,
+                "flat_rate": 31.1,
+                "win_rate_non_flat": 50.0,
+                "win_ci95": [
+                  22.3,
+                  49.1
+                ],
+                "sample_insufficient": false
+              }
+            },
+            "rule": "greedy_no_overlap_by_asset",
+            "n_calls": 79,
+            "n_eff": 45
+          }
         }
       },
       "SOL": {
         "hit": 2,
         "miss": 6,
-        "skip": 157,
+        "skip": 95,
         "hit_rate": 25.0,
         "execution": {
           "tp1": 0,
-          "tp2": 0,
           "stop": 0,
           "no_fill": 3,
           "pending": 0,
           "none": 2,
-          "r_mean": null,
-          "n_r": 0
+          "r_mean": 0.118,
+          "n_r": 2
+        },
+        "direction_all": {
+          "win": 2,
+          "loss": 1,
+          "flat": 5,
+          "n": 8,
+          "win_rate": 25.0,
+          "loss_rate": 12.5,
+          "flat_rate": 62.5,
+          "win_rate_non_flat": 66.7,
+          "win_ci95": [
+            7.1,
+            59.1
+          ],
+          "sample_insufficient": true,
+          "baselines": {
+            "always_long": {
+              "win": 2,
+              "loss": 1,
+              "flat": 5,
+              "n": 8,
+              "win_rate": 25.0,
+              "loss_rate": 12.5,
+              "flat_rate": 62.5,
+              "win_rate_non_flat": 66.7,
+              "win_ci95": [
+                7.1,
+                59.1
+              ],
+              "sample_insufficient": true
+            },
+            "previous_direction": {
+              "win": 3,
+              "loss": 0,
+              "flat": 4,
+              "n": 7,
+              "win_rate": 42.9,
+              "loss_rate": 0.0,
+              "flat_rate": 57.1,
+              "win_rate_non_flat": 100.0,
+              "win_ci95": [
+                15.8,
+                75.0
+              ],
+              "sample_insufficient": true
+            },
+            "random": {
+              "win": 1.5,
+              "loss": 1.5,
+              "flat": 5,
+              "n": 8.0,
+              "win_rate": 18.8,
+              "loss_rate": 18.8,
+              "flat_rate": 62.5,
+              "win_rate_non_flat": 50.0,
+              "win_ci95": [
+                4.5,
+                53.3
+              ],
+              "sample_insufficient": true
+            }
+          },
+          "non_overlap": {
+            "win": 1,
+            "loss": 0,
+            "flat": 4,
+            "n": 5,
+            "win_rate": 20.0,
+            "loss_rate": 0.0,
+            "flat_rate": 80.0,
+            "win_rate_non_flat": 100.0,
+            "win_ci95": [
+              3.6,
+              62.4
+            ],
+            "sample_insufficient": true,
+            "baselines": {
+              "always_long": {
+                "win": 1,
+                "loss": 0,
+                "flat": 4,
+                "n": 5,
+                "win_rate": 20.0,
+                "loss_rate": 0.0,
+                "flat_rate": 80.0,
+                "win_rate_non_flat": 100.0,
+                "win_ci95": [
+                  3.6,
+                  62.4
+                ],
+                "sample_insufficient": true
+              },
+              "previous_direction": {
+                "win": 1,
+                "loss": 0,
+                "flat": 3,
+                "n": 4,
+                "win_rate": 25.0,
+                "loss_rate": 0.0,
+                "flat_rate": 75.0,
+                "win_rate_non_flat": 100.0,
+                "win_ci95": [
+                  4.6,
+                  69.9
+                ],
+                "sample_insufficient": true
+              },
+              "random": {
+                "win": 0.5,
+                "loss": 0.5,
+                "flat": 4,
+                "n": 5.0,
+                "win_rate": 10.0,
+                "loss_rate": 10.0,
+                "flat_rate": 80.0,
+                "win_rate_non_flat": 50.0,
+                "win_ci95": [
+                  1.1,
+                  53.7
+                ],
+                "sample_insufficient": true
+              }
+            },
+            "rule": "greedy_no_overlap_by_asset",
+            "n_calls": 8,
+            "n_eff": 5
+          }
+        },
+        "direction_filled": {
+          "win": 1,
+          "loss": 0,
+          "flat": 1,
+          "n": 2,
+          "win_rate": 50.0,
+          "loss_rate": 0.0,
+          "flat_rate": 50.0,
+          "win_rate_non_flat": 100.0,
+          "win_ci95": [
+            9.5,
+            90.5
+          ],
+          "sample_insufficient": true,
+          "baselines": {
+            "always_long": {
+              "win": 0,
+              "loss": 1,
+              "flat": 1,
+              "n": 2,
+              "win_rate": 0.0,
+              "loss_rate": 50.0,
+              "flat_rate": 50.0,
+              "win_rate_non_flat": 0.0,
+              "win_ci95": [
+                0.0,
+                65.8
+              ],
+              "sample_insufficient": true
+            },
+            "previous_direction": {
+              "win": 1,
+              "loss": 0,
+              "flat": 0,
+              "n": 1,
+              "win_rate": 100.0,
+              "loss_rate": 0.0,
+              "flat_rate": 0.0,
+              "win_rate_non_flat": 100.0,
+              "win_ci95": [
+                20.7,
+                100.0
+              ],
+              "sample_insufficient": true
+            },
+            "random": {
+              "win": 0.5,
+              "loss": 0.5,
+              "flat": 1,
+              "n": 2.0,
+              "win_rate": 25.0,
+              "loss_rate": 25.0,
+              "flat_rate": 50.0,
+              "win_rate_non_flat": 50.0,
+              "win_ci95": [
+                2.7,
+                80.2
+              ],
+              "sample_insufficient": true
+            }
+          },
+          "non_overlap": {
+            "win": 1,
+            "loss": 0,
+            "flat": 1,
+            "n": 2,
+            "win_rate": 50.0,
+            "loss_rate": 0.0,
+            "flat_rate": 50.0,
+            "win_rate_non_flat": 100.0,
+            "win_ci95": [
+              9.5,
+              90.5
+            ],
+            "sample_insufficient": true,
+            "baselines": {
+              "always_long": {
+                "win": 0,
+                "loss": 1,
+                "flat": 1,
+                "n": 2,
+                "win_rate": 0.0,
+                "loss_rate": 50.0,
+                "flat_rate": 50.0,
+                "win_rate_non_flat": 0.0,
+                "win_ci95": [
+                  0.0,
+                  65.8
+                ],
+                "sample_insufficient": true
+              },
+              "previous_direction": {
+                "win": 1,
+                "loss": 0,
+                "flat": 0,
+                "n": 1,
+                "win_rate": 100.0,
+                "loss_rate": 0.0,
+                "flat_rate": 0.0,
+                "win_rate_non_flat": 100.0,
+                "win_ci95": [
+                  20.7,
+                  100.0
+                ],
+                "sample_insufficient": true
+              },
+              "random": {
+                "win": 0.5,
+                "loss": 0.5,
+                "flat": 1,
+                "n": 2.0,
+                "win_rate": 25.0,
+                "loss_rate": 25.0,
+                "flat_rate": 50.0,
+                "win_rate_non_flat": 50.0,
+                "win_ci95": [
+                  2.7,
+                  80.2
+                ],
+                "sample_insufficient": true
+              }
+            },
+            "rule": "greedy_no_overlap_by_asset",
+            "n_calls": 2,
+            "n_eff": 2
+          }
         }
       },
       "SP500": {
         "hit": 44,
-        "miss": 136,
-        "skip": 265,
-        "hit_rate": 24.4,
+        "miss": 139,
+        "skip": 200,
+        "hit_rate": 24.0,
         "execution": {
           "tp1": 0,
-          "tp2": 0,
           "stop": 12,
-          "no_fill": 108,
+          "no_fill": 112,
           "pending": 0,
-          "none": 36,
-          "r_mean": -1.33,
-          "n_r": 12
+          "none": 35,
+          "r_mean": -0.08,
+          "n_r": 47
+        },
+        "direction_all": {
+          "win": 44,
+          "loss": 35,
+          "flat": 104,
+          "n": 183,
+          "win_rate": 24.0,
+          "loss_rate": 19.1,
+          "flat_rate": 56.8,
+          "win_rate_non_flat": 55.7,
+          "win_ci95": [
+            18.4,
+            30.7
+          ],
+          "sample_insufficient": false,
+          "baselines": {
+            "always_long": {
+              "win": 44,
+              "loss": 35,
+              "flat": 104,
+              "n": 183,
+              "win_rate": 24.0,
+              "loss_rate": 19.1,
+              "flat_rate": 56.8,
+              "win_rate_non_flat": 55.7,
+              "win_ci95": [
+                18.4,
+                30.7
+              ],
+              "sample_insufficient": false
+            },
+            "previous_direction": {
+              "win": 44,
+              "loss": 35,
+              "flat": 103,
+              "n": 182,
+              "win_rate": 24.2,
+              "loss_rate": 19.2,
+              "flat_rate": 56.6,
+              "win_rate_non_flat": 55.7,
+              "win_ci95": [
+                18.5,
+                30.9
+              ],
+              "sample_insufficient": false
+            },
+            "random": {
+              "win": 39.5,
+              "loss": 39.5,
+              "flat": 104,
+              "n": 183.0,
+              "win_rate": 21.6,
+              "loss_rate": 21.6,
+              "flat_rate": 56.8,
+              "win_rate_non_flat": 50.0,
+              "win_ci95": [
+                16.2,
+                28.1
+              ],
+              "sample_insufficient": false
+            }
+          },
+          "non_overlap": {
+            "win": 20,
+            "loss": 15,
+            "flat": 36,
+            "n": 71,
+            "win_rate": 28.2,
+            "loss_rate": 21.1,
+            "flat_rate": 50.7,
+            "win_rate_non_flat": 57.1,
+            "win_ci95": [
+              19.0,
+              39.5
+            ],
+            "sample_insufficient": false,
+            "baselines": {
+              "always_long": {
+                "win": 20,
+                "loss": 15,
+                "flat": 36,
+                "n": 71,
+                "win_rate": 28.2,
+                "loss_rate": 21.1,
+                "flat_rate": 50.7,
+                "win_rate_non_flat": 57.1,
+                "win_ci95": [
+                  19.0,
+                  39.5
+                ],
+                "sample_insufficient": false
+              },
+              "previous_direction": {
+                "win": 20,
+                "loss": 15,
+                "flat": 35,
+                "n": 70,
+                "win_rate": 28.6,
+                "loss_rate": 21.4,
+                "flat_rate": 50.0,
+                "win_rate_non_flat": 57.1,
+                "win_ci95": [
+                  19.3,
+                  40.1
+                ],
+                "sample_insufficient": false
+              },
+              "random": {
+                "win": 17.5,
+                "loss": 17.5,
+                "flat": 36,
+                "n": 71.0,
+                "win_rate": 24.6,
+                "loss_rate": 24.6,
+                "flat_rate": 50.7,
+                "win_rate_non_flat": 50.0,
+                "win_ci95": [
+                  16.1,
+                  35.8
+                ],
+                "sample_insufficient": false
+              }
+            },
+            "rule": "greedy_no_overlap_by_asset",
+            "n_calls": 183,
+            "n_eff": 71
+          }
+        },
+        "direction_filled": {
+          "win": 3,
+          "loss": 24,
+          "flat": 20,
+          "n": 47,
+          "win_rate": 6.4,
+          "loss_rate": 51.1,
+          "flat_rate": 42.6,
+          "win_rate_non_flat": 11.1,
+          "win_ci95": [
+            2.2,
+            17.2
+          ],
+          "sample_insufficient": false,
+          "baselines": {
+            "always_long": {
+              "win": 3,
+              "loss": 24,
+              "flat": 20,
+              "n": 47,
+              "win_rate": 6.4,
+              "loss_rate": 51.1,
+              "flat_rate": 42.6,
+              "win_rate_non_flat": 11.1,
+              "win_ci95": [
+                2.2,
+                17.2
+              ],
+              "sample_insufficient": false
+            },
+            "previous_direction": {
+              "win": 2,
+              "loss": 25,
+              "flat": 20,
+              "n": 47,
+              "win_rate": 4.3,
+              "loss_rate": 53.2,
+              "flat_rate": 42.6,
+              "win_rate_non_flat": 7.4,
+              "win_ci95": [
+                1.2,
+                14.2
+              ],
+              "sample_insufficient": false
+            },
+            "random": {
+              "win": 13.5,
+              "loss": 13.5,
+              "flat": 20,
+              "n": 47.0,
+              "win_rate": 28.7,
+              "loss_rate": 28.7,
+              "flat_rate": 42.6,
+              "win_rate_non_flat": 50.0,
+              "win_ci95": [
+                17.8,
+                42.9
+              ],
+              "sample_insufficient": false
+            }
+          },
+          "non_overlap": {
+            "win": 2,
+            "loss": 13,
+            "flat": 14,
+            "n": 29,
+            "win_rate": 6.9,
+            "loss_rate": 44.8,
+            "flat_rate": 48.3,
+            "win_rate_non_flat": 13.3,
+            "win_ci95": [
+              1.9,
+              22.0
+            ],
+            "sample_insufficient": true,
+            "baselines": {
+              "always_long": {
+                "win": 2,
+                "loss": 13,
+                "flat": 14,
+                "n": 29,
+                "win_rate": 6.9,
+                "loss_rate": 44.8,
+                "flat_rate": 48.3,
+                "win_rate_non_flat": 13.3,
+                "win_ci95": [
+                  1.9,
+                  22.0
+                ],
+                "sample_insufficient": true
+              },
+              "previous_direction": {
+                "win": 1,
+                "loss": 14,
+                "flat": 14,
+                "n": 29,
+                "win_rate": 3.4,
+                "loss_rate": 48.3,
+                "flat_rate": 48.3,
+                "win_rate_non_flat": 6.7,
+                "win_ci95": [
+                  0.6,
+                  17.2
+                ],
+                "sample_insufficient": true
+              },
+              "random": {
+                "win": 7.5,
+                "loss": 7.5,
+                "flat": 14,
+                "n": 29.0,
+                "win_rate": 25.9,
+                "loss_rate": 25.9,
+                "flat_rate": 48.3,
+                "win_rate_non_flat": 50.0,
+                "win_ci95": [
+                  13.4,
+                  43.9
+                ],
+                "sample_insufficient": true
+              }
+            },
+            "rule": "greedy_no_overlap_by_asset",
+            "n_calls": 47,
+            "n_eff": 29
+          }
         }
       },
       "SILVER": {
-        "hit": 6,
-        "miss": 11,
-        "skip": 145,
-        "hit_rate": 35.3,
+        "hit": 3,
+        "miss": 8,
+        "skip": 89,
+        "hit_rate": 27.3,
         "execution": {
           "tp1": 1,
-          "tp2": 0,
           "stop": 0,
-          "no_fill": 6,
+          "no_fill": 2,
           "pending": 0,
-          "none": 5,
-          "r_mean": 0.099,
-          "n_r": 1
+          "none": 3,
+          "r_mean": 0.082,
+          "n_r": 4
+        },
+        "direction_all": {
+          "win": 3,
+          "loss": 4,
+          "flat": 4,
+          "n": 11,
+          "win_rate": 27.3,
+          "loss_rate": 36.4,
+          "flat_rate": 36.4,
+          "win_rate_non_flat": 42.9,
+          "win_ci95": [
+            9.7,
+            56.6
+          ],
+          "sample_insufficient": true,
+          "baselines": {
+            "always_long": {
+              "win": 4,
+              "loss": 3,
+              "flat": 4,
+              "n": 11,
+              "win_rate": 36.4,
+              "loss_rate": 27.3,
+              "flat_rate": 36.4,
+              "win_rate_non_flat": 57.1,
+              "win_ci95": [
+                15.2,
+                64.6
+              ],
+              "sample_insufficient": true
+            },
+            "previous_direction": {
+              "win": 1,
+              "loss": 5,
+              "flat": 4,
+              "n": 10,
+              "win_rate": 10.0,
+              "loss_rate": 50.0,
+              "flat_rate": 40.0,
+              "win_rate_non_flat": 16.7,
+              "win_ci95": [
+                1.8,
+                40.4
+              ],
+              "sample_insufficient": true
+            },
+            "random": {
+              "win": 3.5,
+              "loss": 3.5,
+              "flat": 4,
+              "n": 11.0,
+              "win_rate": 31.8,
+              "loss_rate": 31.8,
+              "flat_rate": 36.4,
+              "win_rate_non_flat": 50.0,
+              "win_ci95": [
+                12.4,
+                60.7
+              ],
+              "sample_insufficient": true
+            }
+          },
+          "non_overlap": {
+            "win": 2,
+            "loss": 3,
+            "flat": 2,
+            "n": 7,
+            "win_rate": 28.6,
+            "loss_rate": 42.9,
+            "flat_rate": 28.6,
+            "win_rate_non_flat": 40.0,
+            "win_ci95": [
+              8.2,
+              64.1
+            ],
+            "sample_insufficient": true,
+            "baselines": {
+              "always_long": {
+                "win": 3,
+                "loss": 2,
+                "flat": 2,
+                "n": 7,
+                "win_rate": 42.9,
+                "loss_rate": 28.6,
+                "flat_rate": 28.6,
+                "win_rate_non_flat": 60.0,
+                "win_ci95": [
+                  15.8,
+                  75.0
+                ],
+                "sample_insufficient": true
+              },
+              "previous_direction": {
+                "win": 0,
+                "loss": 4,
+                "flat": 2,
+                "n": 6,
+                "win_rate": 0.0,
+                "loss_rate": 66.7,
+                "flat_rate": 33.3,
+                "win_rate_non_flat": 0.0,
+                "win_ci95": [
+                  0.0,
+                  39.0
+                ],
+                "sample_insufficient": true
+              },
+              "random": {
+                "win": 2.5,
+                "loss": 2.5,
+                "flat": 2,
+                "n": 7.0,
+                "win_rate": 35.7,
+                "loss_rate": 35.7,
+                "flat_rate": 28.6,
+                "win_rate_non_flat": 50.0,
+                "win_ci95": [
+                  11.8,
+                  69.7
+                ],
+                "sample_insufficient": true
+              }
+            },
+            "rule": "greedy_no_overlap_by_asset",
+            "n_calls": 11,
+            "n_eff": 7
+          }
+        },
+        "direction_filled": {
+          "win": 1,
+          "loss": 0,
+          "flat": 3,
+          "n": 4,
+          "win_rate": 25.0,
+          "loss_rate": 0.0,
+          "flat_rate": 75.0,
+          "win_rate_non_flat": 100.0,
+          "win_ci95": [
+            4.6,
+            69.9
+          ],
+          "sample_insufficient": true,
+          "baselines": {
+            "always_long": {
+              "win": 0,
+              "loss": 1,
+              "flat": 3,
+              "n": 4,
+              "win_rate": 0.0,
+              "loss_rate": 25.0,
+              "flat_rate": 75.0,
+              "win_rate_non_flat": 0.0,
+              "win_ci95": [
+                0.0,
+                49.0
+              ],
+              "sample_insufficient": true
+            },
+            "previous_direction": {
+              "win": 0,
+              "loss": 1,
+              "flat": 3,
+              "n": 4,
+              "win_rate": 0.0,
+              "loss_rate": 25.0,
+              "flat_rate": 75.0,
+              "win_rate_non_flat": 0.0,
+              "win_ci95": [
+                0.0,
+                49.0
+              ],
+              "sample_insufficient": true
+            },
+            "random": {
+              "win": 0.5,
+              "loss": 0.5,
+              "flat": 3,
+              "n": 4.0,
+              "win_rate": 12.5,
+              "loss_rate": 12.5,
+              "flat_rate": 75.0,
+              "win_rate_non_flat": 50.0,
+              "win_ci95": [
+                1.3,
+                60.4
+              ],
+              "sample_insufficient": true
+            }
+          },
+          "non_overlap": {
+            "win": 1,
+            "loss": 0,
+            "flat": 2,
+            "n": 3,
+            "win_rate": 33.3,
+            "loss_rate": 0.0,
+            "flat_rate": 66.7,
+            "win_rate_non_flat": 100.0,
+            "win_ci95": [
+              6.1,
+              79.2
+            ],
+            "sample_insufficient": true,
+            "baselines": {
+              "always_long": {
+                "win": 0,
+                "loss": 1,
+                "flat": 2,
+                "n": 3,
+                "win_rate": 0.0,
+                "loss_rate": 33.3,
+                "flat_rate": 66.7,
+                "win_rate_non_flat": 0.0,
+                "win_ci95": [
+                  0.0,
+                  56.1
+                ],
+                "sample_insufficient": true
+              },
+              "previous_direction": {
+                "win": 0,
+                "loss": 1,
+                "flat": 2,
+                "n": 3,
+                "win_rate": 0.0,
+                "loss_rate": 33.3,
+                "flat_rate": 66.7,
+                "win_rate_non_flat": 0.0,
+                "win_ci95": [
+                  0.0,
+                  56.1
+                ],
+                "sample_insufficient": true
+              },
+              "random": {
+                "win": 0.5,
+                "loss": 0.5,
+                "flat": 2,
+                "n": 3.0,
+                "win_rate": 16.7,
+                "loss_rate": 16.7,
+                "flat_rate": 66.7,
+                "win_rate_non_flat": 50.0,
+                "win_ci95": [
+                  1.8,
+                  69.0
+                ],
+                "sample_insufficient": true
+              }
+            },
+            "rule": "greedy_no_overlap_by_asset",
+            "n_calls": 4,
+            "n_eff": 3
+          }
         }
       },
       "DXY": {
-        "hit": 1,
-        "miss": 9,
-        "skip": 418,
-        "hit_rate": 10.0,
-        "execution": {
-          "tp1": 0,
-          "tp2": 0,
-          "stop": 0,
-          "no_fill": 1,
-          "pending": 0,
-          "none": 2,
-          "r_mean": null,
-          "n_r": 0
+        "hit": 0,
+        "miss": 1,
+        "skip": 365,
+        "hit_rate": 0.0,
+        "direction_all": {
+          "win": 0,
+          "loss": 1,
+          "flat": 0,
+          "n": 1,
+          "win_rate": 0.0,
+          "loss_rate": 100.0,
+          "flat_rate": 0.0,
+          "win_rate_non_flat": 0.0,
+          "win_ci95": [
+            0.0,
+            79.3
+          ],
+          "sample_insufficient": true,
+          "baselines": {
+            "always_long": {
+              "win": 0,
+              "loss": 1,
+              "flat": 0,
+              "n": 1,
+              "win_rate": 0.0,
+              "loss_rate": 100.0,
+              "flat_rate": 0.0,
+              "win_rate_non_flat": 0.0,
+              "win_ci95": [
+                0.0,
+                79.3
+              ],
+              "sample_insufficient": true
+            },
+            "previous_direction": {
+              "win": 0,
+              "loss": 0,
+              "flat": 0,
+              "n": 0,
+              "win_rate": null,
+              "loss_rate": null,
+              "flat_rate": null,
+              "win_rate_non_flat": null,
+              "win_ci95": null,
+              "sample_insufficient": true
+            },
+            "random": {
+              "win": 0.5,
+              "loss": 0.5,
+              "flat": 0,
+              "n": 1.0,
+              "win_rate": 50.0,
+              "loss_rate": 50.0,
+              "flat_rate": 0.0,
+              "win_rate_non_flat": 50.0,
+              "win_ci95": [
+                5.5,
+                94.5
+              ],
+              "sample_insufficient": true
+            }
+          },
+          "non_overlap": {
+            "win": 0,
+            "loss": 1,
+            "flat": 0,
+            "n": 1,
+            "win_rate": 0.0,
+            "loss_rate": 100.0,
+            "flat_rate": 0.0,
+            "win_rate_non_flat": 0.0,
+            "win_ci95": [
+              0.0,
+              79.3
+            ],
+            "sample_insufficient": true,
+            "baselines": {
+              "always_long": {
+                "win": 0,
+                "loss": 1,
+                "flat": 0,
+                "n": 1,
+                "win_rate": 0.0,
+                "loss_rate": 100.0,
+                "flat_rate": 0.0,
+                "win_rate_non_flat": 0.0,
+                "win_ci95": [
+                  0.0,
+                  79.3
+                ],
+                "sample_insufficient": true
+              },
+              "previous_direction": {
+                "win": 0,
+                "loss": 0,
+                "flat": 0,
+                "n": 0,
+                "win_rate": null,
+                "loss_rate": null,
+                "flat_rate": null,
+                "win_rate_non_flat": null,
+                "win_ci95": null,
+                "sample_insufficient": true
+              },
+              "random": {
+                "win": 0.5,
+                "loss": 0.5,
+                "flat": 0,
+                "n": 1.0,
+                "win_rate": 50.0,
+                "loss_rate": 50.0,
+                "flat_rate": 0.0,
+                "win_rate_non_flat": 50.0,
+                "win_ci95": [
+                  5.5,
+                  94.5
+                ],
+                "sample_insufficient": true
+              }
+            },
+            "rule": "greedy_no_overlap_by_asset",
+            "n_calls": 1,
+            "n_eff": 1
+          }
+        },
+        "direction_filled": {
+          "win": 0,
+          "loss": 0,
+          "flat": 0,
+          "n": 0,
+          "win_rate": null,
+          "loss_rate": null,
+          "flat_rate": null,
+          "win_rate_non_flat": null,
+          "win_ci95": null,
+          "sample_insufficient": true,
+          "baselines": {
+            "always_long": {
+              "win": 0,
+              "loss": 0,
+              "flat": 0,
+              "n": 0,
+              "win_rate": null,
+              "loss_rate": null,
+              "flat_rate": null,
+              "win_rate_non_flat": null,
+              "win_ci95": null,
+              "sample_insufficient": true
+            },
+            "previous_direction": {
+              "win": 0,
+              "loss": 0,
+              "flat": 0,
+              "n": 0,
+              "win_rate": null,
+              "loss_rate": null,
+              "flat_rate": null,
+              "win_rate_non_flat": null,
+              "win_ci95": null,
+              "sample_insufficient": true
+            },
+            "random": {
+              "win": 0.0,
+              "loss": 0.0,
+              "flat": 0,
+              "n": 0.0,
+              "win_rate": null,
+              "loss_rate": null,
+              "flat_rate": null,
+              "win_rate_non_flat": null,
+              "win_ci95": null,
+              "sample_insufficient": true
+            }
+          },
+          "non_overlap": {
+            "win": 0,
+            "loss": 0,
+            "flat": 0,
+            "n": 0,
+            "win_rate": null,
+            "loss_rate": null,
+            "flat_rate": null,
+            "win_rate_non_flat": null,
+            "win_ci95": null,
+            "sample_insufficient": true,
+            "baselines": {
+              "always_long": {
+                "win": 0,
+                "loss": 0,
+                "flat": 0,
+                "n": 0,
+                "win_rate": null,
+                "loss_rate": null,
+                "flat_rate": null,
+                "win_rate_non_flat": null,
+                "win_ci95": null,
+                "sample_insufficient": true
+              },
+              "previous_direction": {
+                "win": 0,
+                "loss": 0,
+                "flat": 0,
+                "n": 0,
+                "win_rate": null,
+                "loss_rate": null,
+                "flat_rate": null,
+                "win_rate_non_flat": null,
+                "win_ci95": null,
+                "sample_insufficient": true
+              },
+              "random": {
+                "win": 0.0,
+                "loss": 0.0,
+                "flat": 0,
+                "n": 0.0,
+                "win_rate": null,
+                "loss_rate": null,
+                "flat_rate": null,
+                "win_rate_non_flat": null,
+                "win_ci95": null,
+                "sample_insufficient": true
+              }
+            },
+            "rule": "greedy_no_overlap_by_asset",
+            "n_calls": 0,
+            "n_eff": 0
+          }
         }
       },
       "US10Y": {
         "hit": 0,
-        "miss": 4,
-        "skip": 424,
+        "miss": 1,
+        "skip": 365,
         "hit_rate": 0.0,
-        "execution": {
-          "tp1": 0,
-          "tp2": 0,
-          "stop": 0,
-          "no_fill": 0,
-          "pending": 0,
-          "none": 1,
-          "r_mean": null,
-          "n_r": 0
+        "direction_all": {
+          "win": 0,
+          "loss": 0,
+          "flat": 1,
+          "n": 1,
+          "win_rate": 0.0,
+          "loss_rate": 0.0,
+          "flat_rate": 100.0,
+          "win_rate_non_flat": null,
+          "win_ci95": [
+            0.0,
+            79.3
+          ],
+          "sample_insufficient": true,
+          "baselines": {
+            "always_long": {
+              "win": 0,
+              "loss": 0,
+              "flat": 1,
+              "n": 1,
+              "win_rate": 0.0,
+              "loss_rate": 0.0,
+              "flat_rate": 100.0,
+              "win_rate_non_flat": null,
+              "win_ci95": [
+                0.0,
+                79.3
+              ],
+              "sample_insufficient": true
+            },
+            "previous_direction": {
+              "win": 0,
+              "loss": 0,
+              "flat": 0,
+              "n": 0,
+              "win_rate": null,
+              "loss_rate": null,
+              "flat_rate": null,
+              "win_rate_non_flat": null,
+              "win_ci95": null,
+              "sample_insufficient": true
+            },
+            "random": {
+              "win": 0.0,
+              "loss": 0.0,
+              "flat": 1,
+              "n": 1.0,
+              "win_rate": 0.0,
+              "loss_rate": 0.0,
+              "flat_rate": 100.0,
+              "win_rate_non_flat": null,
+              "win_ci95": [
+                0.0,
+                79.3
+              ],
+              "sample_insufficient": true
+            }
+          },
+          "non_overlap": {
+            "win": 0,
+            "loss": 0,
+            "flat": 1,
+            "n": 1,
+            "win_rate": 0.0,
+            "loss_rate": 0.0,
+            "flat_rate": 100.0,
+            "win_rate_non_flat": null,
+            "win_ci95": [
+              0.0,
+              79.3
+            ],
+            "sample_insufficient": true,
+            "baselines": {
+              "always_long": {
+                "win": 0,
+                "loss": 0,
+                "flat": 1,
+                "n": 1,
+                "win_rate": 0.0,
+                "loss_rate": 0.0,
+                "flat_rate": 100.0,
+                "win_rate_non_flat": null,
+                "win_ci95": [
+                  0.0,
+                  79.3
+                ],
+                "sample_insufficient": true
+              },
+              "previous_direction": {
+                "win": 0,
+                "loss": 0,
+                "flat": 0,
+                "n": 0,
+                "win_rate": null,
+                "loss_rate": null,
+                "flat_rate": null,
+                "win_rate_non_flat": null,
+                "win_ci95": null,
+                "sample_insufficient": true
+              },
+              "random": {
+                "win": 0.0,
+                "loss": 0.0,
+                "flat": 1,
+                "n": 1.0,
+                "win_rate": 0.0,
+                "loss_rate": 0.0,
+                "flat_rate": 100.0,
+                "win_rate_non_flat": null,
+                "win_ci95": [
+                  0.0,
+                  79.3
+                ],
+                "sample_insufficient": true
+              }
+            },
+            "rule": "greedy_no_overlap_by_asset",
+            "n_calls": 1,
+            "n_eff": 1
+          }
+        },
+        "direction_filled": {
+          "win": 0,
+          "loss": 0,
+          "flat": 0,
+          "n": 0,
+          "win_rate": null,
+          "loss_rate": null,
+          "flat_rate": null,
+          "win_rate_non_flat": null,
+          "win_ci95": null,
+          "sample_insufficient": true,
+          "baselines": {
+            "always_long": {
+              "win": 0,
+              "loss": 0,
+              "flat": 0,
+              "n": 0,
+              "win_rate": null,
+              "loss_rate": null,
+              "flat_rate": null,
+              "win_rate_non_flat": null,
+              "win_ci95": null,
+              "sample_insufficient": true
+            },
+            "previous_direction": {
+              "win": 0,
+              "loss": 0,
+              "flat": 0,
+              "n": 0,
+              "win_rate": null,
+              "loss_rate": null,
+              "flat_rate": null,
+              "win_rate_non_flat": null,
+              "win_ci95": null,
+              "sample_insufficient": true
+            },
+            "random": {
+              "win": 0.0,
+              "loss": 0.0,
+              "flat": 0,
+              "n": 0.0,
+              "win_rate": null,
+              "loss_rate": null,
+              "flat_rate": null,
+              "win_rate_non_flat": null,
+              "win_ci95": null,
+              "sample_insufficient": true
+            }
+          },
+          "non_overlap": {
+            "win": 0,
+            "loss": 0,
+            "flat": 0,
+            "n": 0,
+            "win_rate": null,
+            "loss_rate": null,
+            "flat_rate": null,
+            "win_rate_non_flat": null,
+            "win_ci95": null,
+            "sample_insufficient": true,
+            "baselines": {
+              "always_long": {
+                "win": 0,
+                "loss": 0,
+                "flat": 0,
+                "n": 0,
+                "win_rate": null,
+                "loss_rate": null,
+                "flat_rate": null,
+                "win_rate_non_flat": null,
+                "win_ci95": null,
+                "sample_insufficient": true
+              },
+              "previous_direction": {
+                "win": 0,
+                "loss": 0,
+                "flat": 0,
+                "n": 0,
+                "win_rate": null,
+                "loss_rate": null,
+                "flat_rate": null,
+                "win_rate_non_flat": null,
+                "win_ci95": null,
+                "sample_insufficient": true
+              },
+              "random": {
+                "win": 0.0,
+                "loss": 0.0,
+                "flat": 0,
+                "n": 0.0,
+                "win_rate": null,
+                "loss_rate": null,
+                "flat_rate": null,
+                "win_rate_non_flat": null,
+                "win_ci95": null,
+                "sample_insufficient": true
+              }
+            },
+            "rule": "greedy_no_overlap_by_asset",
+            "n_calls": 0,
+            "n_eff": 0
+          }
         }
       },
       "VIX": {
-        "hit": 2,
-        "miss": 6,
-        "skip": 420,
-        "hit_rate": 25.0
+        "hit": 0,
+        "miss": 2,
+        "skip": 364,
+        "hit_rate": 0.0,
+        "direction_all": {
+          "win": 0,
+          "loss": 2,
+          "flat": 0,
+          "n": 2,
+          "win_rate": 0.0,
+          "loss_rate": 100.0,
+          "flat_rate": 0.0,
+          "win_rate_non_flat": 0.0,
+          "win_ci95": [
+            0.0,
+            65.8
+          ],
+          "sample_insufficient": true,
+          "baselines": {
+            "always_long": {
+              "win": 0,
+              "loss": 2,
+              "flat": 0,
+              "n": 2,
+              "win_rate": 0.0,
+              "loss_rate": 100.0,
+              "flat_rate": 0.0,
+              "win_rate_non_flat": 0.0,
+              "win_ci95": [
+                0.0,
+                65.8
+              ],
+              "sample_insufficient": true
+            },
+            "previous_direction": {
+              "win": 0,
+              "loss": 1,
+              "flat": 0,
+              "n": 1,
+              "win_rate": 0.0,
+              "loss_rate": 100.0,
+              "flat_rate": 0.0,
+              "win_rate_non_flat": 0.0,
+              "win_ci95": [
+                0.0,
+                79.3
+              ],
+              "sample_insufficient": true
+            },
+            "random": {
+              "win": 1.0,
+              "loss": 1.0,
+              "flat": 0,
+              "n": 2.0,
+              "win_rate": 50.0,
+              "loss_rate": 50.0,
+              "flat_rate": 0.0,
+              "win_rate_non_flat": 50.0,
+              "win_ci95": [
+                9.5,
+                90.5
+              ],
+              "sample_insufficient": true
+            }
+          },
+          "non_overlap": {
+            "win": 0,
+            "loss": 2,
+            "flat": 0,
+            "n": 2,
+            "win_rate": 0.0,
+            "loss_rate": 100.0,
+            "flat_rate": 0.0,
+            "win_rate_non_flat": 0.0,
+            "win_ci95": [
+              0.0,
+              65.8
+            ],
+            "sample_insufficient": true,
+            "baselines": {
+              "always_long": {
+                "win": 0,
+                "loss": 2,
+                "flat": 0,
+                "n": 2,
+                "win_rate": 0.0,
+                "loss_rate": 100.0,
+                "flat_rate": 0.0,
+                "win_rate_non_flat": 0.0,
+                "win_ci95": [
+                  0.0,
+                  65.8
+                ],
+                "sample_insufficient": true
+              },
+              "previous_direction": {
+                "win": 0,
+                "loss": 1,
+                "flat": 0,
+                "n": 1,
+                "win_rate": 0.0,
+                "loss_rate": 100.0,
+                "flat_rate": 0.0,
+                "win_rate_non_flat": 0.0,
+                "win_ci95": [
+                  0.0,
+                  79.3
+                ],
+                "sample_insufficient": true
+              },
+              "random": {
+                "win": 1.0,
+                "loss": 1.0,
+                "flat": 0,
+                "n": 2.0,
+                "win_rate": 50.0,
+                "loss_rate": 50.0,
+                "flat_rate": 0.0,
+                "win_rate_non_flat": 50.0,
+                "win_ci95": [
+                  9.5,
+                  90.5
+                ],
+                "sample_insufficient": true
+              }
+            },
+            "rule": "greedy_no_overlap_by_asset",
+            "n_calls": 2,
+            "n_eff": 2
+          }
+        },
+        "direction_filled": {
+          "win": 0,
+          "loss": 0,
+          "flat": 0,
+          "n": 0,
+          "win_rate": null,
+          "loss_rate": null,
+          "flat_rate": null,
+          "win_rate_non_flat": null,
+          "win_ci95": null,
+          "sample_insufficient": true,
+          "baselines": {
+            "always_long": {
+              "win": 0,
+              "loss": 0,
+              "flat": 0,
+              "n": 0,
+              "win_rate": null,
+              "loss_rate": null,
+              "flat_rate": null,
+              "win_rate_non_flat": null,
+              "win_ci95": null,
+              "sample_insufficient": true
+            },
+            "previous_direction": {
+              "win": 0,
+              "loss": 0,
+              "flat": 0,
+              "n": 0,
+              "win_rate": null,
+              "loss_rate": null,
+              "flat_rate": null,
+              "win_rate_non_flat": null,
+              "win_ci95": null,
+              "sample_insufficient": true
+            },
+            "random": {
+              "win": 0.0,
+              "loss": 0.0,
+              "flat": 0,
+              "n": 0.0,
+              "win_rate": null,
+              "loss_rate": null,
+              "flat_rate": null,
+              "win_rate_non_flat": null,
+              "win_ci95": null,
+              "sample_insufficient": true
+            }
+          },
+          "non_overlap": {
+            "win": 0,
+            "loss": 0,
+            "flat": 0,
+            "n": 0,
+            "win_rate": null,
+            "loss_rate": null,
+            "flat_rate": null,
+            "win_rate_non_flat": null,
+            "win_ci95": null,
+            "sample_insufficient": true,
+            "baselines": {
+              "always_long": {
+                "win": 0,
+                "loss": 0,
+                "flat": 0,
+                "n": 0,
+                "win_rate": null,
+                "loss_rate": null,
+                "flat_rate": null,
+                "win_rate_non_flat": null,
+                "win_ci95": null,
+                "sample_insufficient": true
+              },
+              "previous_direction": {
+                "win": 0,
+                "loss": 0,
+                "flat": 0,
+                "n": 0,
+                "win_rate": null,
+                "loss_rate": null,
+                "flat_rate": null,
+                "win_rate_non_flat": null,
+                "win_ci95": null,
+                "sample_insufficient": true
+              },
+              "random": {
+                "win": 0.0,
+                "loss": 0.0,
+                "flat": 0,
+                "n": 0.0,
+                "win_rate": null,
+                "loss_rate": null,
+                "flat_rate": null,
+                "win_rate_non_flat": null,
+                "win_ci95": null,
+                "sample_insufficient": true
+              }
+            },
+            "rule": "greedy_no_overlap_by_asset",
+            "n_calls": 0,
+            "n_eff": 0
+          }
+        }
       },
       "US02Y": {
         "hit": 0,
-        "miss": 1,
-        "skip": 148,
-        "hit_rate": 0.0
+        "miss": 0,
+        "skip": 87,
+        "hit_rate": null,
+        "direction_all": {
+          "win": 0,
+          "loss": 0,
+          "flat": 0,
+          "n": 0,
+          "win_rate": null,
+          "loss_rate": null,
+          "flat_rate": null,
+          "win_rate_non_flat": null,
+          "win_ci95": null,
+          "sample_insufficient": true,
+          "baselines": {
+            "always_long": {
+              "win": 0,
+              "loss": 0,
+              "flat": 0,
+              "n": 0,
+              "win_rate": null,
+              "loss_rate": null,
+              "flat_rate": null,
+              "win_rate_non_flat": null,
+              "win_ci95": null,
+              "sample_insufficient": true
+            },
+            "previous_direction": {
+              "win": 0,
+              "loss": 0,
+              "flat": 0,
+              "n": 0,
+              "win_rate": null,
+              "loss_rate": null,
+              "flat_rate": null,
+              "win_rate_non_flat": null,
+              "win_ci95": null,
+              "sample_insufficient": true
+            },
+            "random": {
+              "win": 0.0,
+              "loss": 0.0,
+              "flat": 0,
+              "n": 0.0,
+              "win_rate": null,
+              "loss_rate": null,
+              "flat_rate": null,
+              "win_rate_non_flat": null,
+              "win_ci95": null,
+              "sample_insufficient": true
+            }
+          },
+          "non_overlap": {
+            "win": 0,
+            "loss": 0,
+            "flat": 0,
+            "n": 0,
+            "win_rate": null,
+            "loss_rate": null,
+            "flat_rate": null,
+            "win_rate_non_flat": null,
+            "win_ci95": null,
+            "sample_insufficient": true,
+            "baselines": {
+              "always_long": {
+                "win": 0,
+                "loss": 0,
+                "flat": 0,
+                "n": 0,
+                "win_rate": null,
+                "loss_rate": null,
+                "flat_rate": null,
+                "win_rate_non_flat": null,
+                "win_ci95": null,
+                "sample_insufficient": true
+              },
+              "previous_direction": {
+                "win": 0,
+                "loss": 0,
+                "flat": 0,
+                "n": 0,
+                "win_rate": null,
+                "loss_rate": null,
+                "flat_rate": null,
+                "win_rate_non_flat": null,
+                "win_ci95": null,
+                "sample_insufficient": true
+              },
+              "random": {
+                "win": 0.0,
+                "loss": 0.0,
+                "flat": 0,
+                "n": 0.0,
+                "win_rate": null,
+                "loss_rate": null,
+                "flat_rate": null,
+                "win_rate_non_flat": null,
+                "win_ci95": null,
+                "sample_insufficient": true
+              }
+            },
+            "rule": "greedy_no_overlap_by_asset",
+            "n_calls": 0,
+            "n_eff": 0
+          }
+        },
+        "direction_filled": {
+          "win": 0,
+          "loss": 0,
+          "flat": 0,
+          "n": 0,
+          "win_rate": null,
+          "loss_rate": null,
+          "flat_rate": null,
+          "win_rate_non_flat": null,
+          "win_ci95": null,
+          "sample_insufficient": true,
+          "baselines": {
+            "always_long": {
+              "win": 0,
+              "loss": 0,
+              "flat": 0,
+              "n": 0,
+              "win_rate": null,
+              "loss_rate": null,
+              "flat_rate": null,
+              "win_rate_non_flat": null,
+              "win_ci95": null,
+              "sample_insufficient": true
+            },
+            "previous_direction": {
+              "win": 0,
+              "loss": 0,
+              "flat": 0,
+              "n": 0,
+              "win_rate": null,
+              "loss_rate": null,
+              "flat_rate": null,
+              "win_rate_non_flat": null,
+              "win_ci95": null,
+              "sample_insufficient": true
+            },
+            "random": {
+              "win": 0.0,
+              "loss": 0.0,
+              "flat": 0,
+              "n": 0.0,
+              "win_rate": null,
+              "loss_rate": null,
+              "flat_rate": null,
+              "win_rate_non_flat": null,
+              "win_ci95": null,
+              "sample_insufficient": true
+            }
+          },
+          "non_overlap": {
+            "win": 0,
+            "loss": 0,
+            "flat": 0,
+            "n": 0,
+            "win_rate": null,
+            "loss_rate": null,
+            "flat_rate": null,
+            "win_rate_non_flat": null,
+            "win_ci95": null,
+            "sample_insufficient": true,
+            "baselines": {
+              "always_long": {
+                "win": 0,
+                "loss": 0,
+                "flat": 0,
+                "n": 0,
+                "win_rate": null,
+                "loss_rate": null,
+                "flat_rate": null,
+                "win_rate_non_flat": null,
+                "win_ci95": null,
+                "sample_insufficient": true
+              },
+              "previous_direction": {
+                "win": 0,
+                "loss": 0,
+                "flat": 0,
+                "n": 0,
+                "win_rate": null,
+                "loss_rate": null,
+                "flat_rate": null,
+                "win_rate_non_flat": null,
+                "win_ci95": null,
+                "sample_insufficient": true
+              },
+              "random": {
+                "win": 0.0,
+                "loss": 0.0,
+                "flat": 0,
+                "n": 0.0,
+                "win_rate": null,
+                "loss_rate": null,
+                "flat_rate": null,
+                "win_rate_non_flat": null,
+                "win_ci95": null,
+                "sample_insufficient": true
+              }
+            },
+            "rule": "greedy_no_overlap_by_asset",
+            "n_calls": 0,
+            "n_eff": 0
+          }
+        }
       },
       "BRENT": {
         "hit": 0,
         "miss": 0,
-        "skip": 48,
-        "hit_rate": null
+        "skip": 49,
+        "hit_rate": null,
+        "direction_all": {
+          "win": 0,
+          "loss": 0,
+          "flat": 0,
+          "n": 0,
+          "win_rate": null,
+          "loss_rate": null,
+          "flat_rate": null,
+          "win_rate_non_flat": null,
+          "win_ci95": null,
+          "sample_insufficient": true,
+          "baselines": {
+            "always_long": {
+              "win": 0,
+              "loss": 0,
+              "flat": 0,
+              "n": 0,
+              "win_rate": null,
+              "loss_rate": null,
+              "flat_rate": null,
+              "win_rate_non_flat": null,
+              "win_ci95": null,
+              "sample_insufficient": true
+            },
+            "previous_direction": {
+              "win": 0,
+              "loss": 0,
+              "flat": 0,
+              "n": 0,
+              "win_rate": null,
+              "loss_rate": null,
+              "flat_rate": null,
+              "win_rate_non_flat": null,
+              "win_ci95": null,
+              "sample_insufficient": true
+            },
+            "random": {
+              "win": 0.0,
+              "loss": 0.0,
+              "flat": 0,
+              "n": 0.0,
+              "win_rate": null,
+              "loss_rate": null,
+              "flat_rate": null,
+              "win_rate_non_flat": null,
+              "win_ci95": null,
+              "sample_insufficient": true
+            }
+          },
+          "non_overlap": {
+            "win": 0,
+            "loss": 0,
+            "flat": 0,
+            "n": 0,
+            "win_rate": null,
+            "loss_rate": null,
+            "flat_rate": null,
+            "win_rate_non_flat": null,
+            "win_ci95": null,
+            "sample_insufficient": true,
+            "baselines": {
+              "always_long": {
+                "win": 0,
+                "loss": 0,
+                "flat": 0,
+                "n": 0,
+                "win_rate": null,
+                "loss_rate": null,
+                "flat_rate": null,
+                "win_rate_non_flat": null,
+                "win_ci95": null,
+                "sample_insufficient": true
+              },
+              "previous_direction": {
+                "win": 0,
+                "loss": 0,
+                "flat": 0,
+                "n": 0,
+                "win_rate": null,
+                "loss_rate": null,
+                "flat_rate": null,
+                "win_rate_non_flat": null,
+                "win_ci95": null,
+                "sample_insufficient": true
+              },
+              "random": {
+                "win": 0.0,
+                "loss": 0.0,
+                "flat": 0,
+                "n": 0.0,
+                "win_rate": null,
+                "loss_rate": null,
+                "flat_rate": null,
+                "win_rate_non_flat": null,
+                "win_ci95": null,
+                "sample_insufficient": true
+              }
+            },
+            "rule": "greedy_no_overlap_by_asset",
+            "n_calls": 0,
+            "n_eff": 0
+          }
+        },
+        "direction_filled": {
+          "win": 0,
+          "loss": 0,
+          "flat": 0,
+          "n": 0,
+          "win_rate": null,
+          "loss_rate": null,
+          "flat_rate": null,
+          "win_rate_non_flat": null,
+          "win_ci95": null,
+          "sample_insufficient": true,
+          "baselines": {
+            "always_long": {
+              "win": 0,
+              "loss": 0,
+              "flat": 0,
+              "n": 0,
+              "win_rate": null,
+              "loss_rate": null,
+              "flat_rate": null,
+              "win_rate_non_flat": null,
+              "win_ci95": null,
+              "sample_insufficient": true
+            },
+            "previous_direction": {
+              "win": 0,
+              "loss": 0,
+              "flat": 0,
+              "n": 0,
+              "win_rate": null,
+              "loss_rate": null,
+              "flat_rate": null,
+              "win_rate_non_flat": null,
+              "win_ci95": null,
+              "sample_insufficient": true
+            },
+            "random": {
+              "win": 0.0,
+              "loss": 0.0,
+              "flat": 0,
+              "n": 0.0,
+              "win_rate": null,
+              "loss_rate": null,
+              "flat_rate": null,
+              "win_rate_non_flat": null,
+              "win_ci95": null,
+              "sample_insufficient": true
+            }
+          },
+          "non_overlap": {
+            "win": 0,
+            "loss": 0,
+            "flat": 0,
+            "n": 0,
+            "win_rate": null,
+            "loss_rate": null,
+            "flat_rate": null,
+            "win_rate_non_flat": null,
+            "win_ci95": null,
+            "sample_insufficient": true,
+            "baselines": {
+              "always_long": {
+                "win": 0,
+                "loss": 0,
+                "flat": 0,
+                "n": 0,
+                "win_rate": null,
+                "loss_rate": null,
+                "flat_rate": null,
+                "win_rate_non_flat": null,
+                "win_ci95": null,
+                "sample_insufficient": true
+              },
+              "previous_direction": {
+                "win": 0,
+                "loss": 0,
+                "flat": 0,
+                "n": 0,
+                "win_rate": null,
+                "loss_rate": null,
+                "flat_rate": null,
+                "win_rate_non_flat": null,
+                "win_ci95": null,
+                "sample_insufficient": true
+              },
+              "random": {
+                "win": 0.0,
+                "loss": 0.0,
+                "flat": 0,
+                "n": 0.0,
+                "win_rate": null,
+                "loss_rate": null,
+                "flat_rate": null,
+                "win_rate_non_flat": null,
+                "win_ci95": null,
+                "sample_insufficient": true
+              }
+            },
+            "rule": "greedy_no_overlap_by_asset",
+            "n_calls": 0,
+            "n_eff": 0
+          }
+        }
       },
       "DOW": {
         "hit": 0,
         "miss": 0,
-        "skip": 48,
-        "hit_rate": null
+        "skip": 49,
+        "hit_rate": null,
+        "direction_all": {
+          "win": 0,
+          "loss": 0,
+          "flat": 0,
+          "n": 0,
+          "win_rate": null,
+          "loss_rate": null,
+          "flat_rate": null,
+          "win_rate_non_flat": null,
+          "win_ci95": null,
+          "sample_insufficient": true,
+          "baselines": {
+            "always_long": {
+              "win": 0,
+              "loss": 0,
+              "flat": 0,
+              "n": 0,
+              "win_rate": null,
+              "loss_rate": null,
+              "flat_rate": null,
+              "win_rate_non_flat": null,
+              "win_ci95": null,
+              "sample_insufficient": true
+            },
+            "previous_direction": {
+              "win": 0,
+              "loss": 0,
+              "flat": 0,
+              "n": 0,
+              "win_rate": null,
+              "loss_rate": null,
+              "flat_rate": null,
+              "win_rate_non_flat": null,
+              "win_ci95": null,
+              "sample_insufficient": true
+            },
+            "random": {
+              "win": 0.0,
+              "loss": 0.0,
+              "flat": 0,
+              "n": 0.0,
+              "win_rate": null,
+              "loss_rate": null,
+              "flat_rate": null,
+              "win_rate_non_flat": null,
+              "win_ci95": null,
+              "sample_insufficient": true
+            }
+          },
+          "non_overlap": {
+            "win": 0,
+            "loss": 0,
+            "flat": 0,
+            "n": 0,
+            "win_rate": null,
+            "loss_rate": null,
+            "flat_rate": null,
+            "win_rate_non_flat": null,
+            "win_ci95": null,
+            "sample_insufficient": true,
+            "baselines": {
+              "always_long": {
+                "win": 0,
+                "loss": 0,
+                "flat": 0,
+                "n": 0,
+                "win_rate": null,
+                "loss_rate": null,
+                "flat_rate": null,
+                "win_rate_non_flat": null,
+                "win_ci95": null,
+                "sample_insufficient": true
+              },
+              "previous_direction": {
+                "win": 0,
+                "loss": 0,
+                "flat": 0,
+                "n": 0,
+                "win_rate": null,
+                "loss_rate": null,
+                "flat_rate": null,
+                "win_rate_non_flat": null,
+                "win_ci95": null,
+                "sample_insufficient": true
+              },
+              "random": {
+                "win": 0.0,
+                "loss": 0.0,
+                "flat": 0,
+                "n": 0.0,
+                "win_rate": null,
+                "loss_rate": null,
+                "flat_rate": null,
+                "win_rate_non_flat": null,
+                "win_ci95": null,
+                "sample_insufficient": true
+              }
+            },
+            "rule": "greedy_no_overlap_by_asset",
+            "n_calls": 0,
+            "n_eff": 0
+          }
+        },
+        "direction_filled": {
+          "win": 0,
+          "loss": 0,
+          "flat": 0,
+          "n": 0,
+          "win_rate": null,
+          "loss_rate": null,
+          "flat_rate": null,
+          "win_rate_non_flat": null,
+          "win_ci95": null,
+          "sample_insufficient": true,
+          "baselines": {
+            "always_long": {
+              "win": 0,
+              "loss": 0,
+              "flat": 0,
+              "n": 0,
+              "win_rate": null,
+              "loss_rate": null,
+              "flat_rate": null,
+              "win_rate_non_flat": null,
+              "win_ci95": null,
+              "sample_insufficient": true
+            },
+            "previous_direction": {
+              "win": 0,
+              "loss": 0,
+              "flat": 0,
+              "n": 0,
+              "win_rate": null,
+              "loss_rate": null,
+              "flat_rate": null,
+              "win_rate_non_flat": null,
+              "win_ci95": null,
+              "sample_insufficient": true
+            },
+            "random": {
+              "win": 0.0,
+              "loss": 0.0,
+              "flat": 0,
+              "n": 0.0,
+              "win_rate": null,
+              "loss_rate": null,
+              "flat_rate": null,
+              "win_rate_non_flat": null,
+              "win_ci95": null,
+              "sample_insufficient": true
+            }
+          },
+          "non_overlap": {
+            "win": 0,
+            "loss": 0,
+            "flat": 0,
+            "n": 0,
+            "win_rate": null,
+            "loss_rate": null,
+            "flat_rate": null,
+            "win_rate_non_flat": null,
+            "win_ci95": null,
+            "sample_insufficient": true,
+            "baselines": {
+              "always_long": {
+                "win": 0,
+                "loss": 0,
+                "flat": 0,
+                "n": 0,
+                "win_rate": null,
+                "loss_rate": null,
+                "flat_rate": null,
+                "win_rate_non_flat": null,
+                "win_ci95": null,
+                "sample_insufficient": true
+              },
+              "previous_direction": {
+                "win": 0,
+                "loss": 0,
+                "flat": 0,
+                "n": 0,
+                "win_rate": null,
+                "loss_rate": null,
+                "flat_rate": null,
+                "win_rate_non_flat": null,
+                "win_ci95": null,
+                "sample_insufficient": true
+              },
+              "random": {
+                "win": 0.0,
+                "loss": 0.0,
+                "flat": 0,
+                "n": 0.0,
+                "win_rate": null,
+                "loss_rate": null,
+                "flat_rate": null,
+                "win_rate_non_flat": null,
+                "win_ci95": null,
+                "sample_insufficient": true
+              }
+            },
+            "rule": "greedy_no_overlap_by_asset",
+            "n_calls": 0,
+            "n_eff": 0
+          }
+        }
       },
       "XRP": {
         "hit": 0,
         "miss": 0,
-        "skip": 48,
-        "hit_rate": null
+        "skip": 49,
+        "hit_rate": null,
+        "direction_all": {
+          "win": 0,
+          "loss": 0,
+          "flat": 0,
+          "n": 0,
+          "win_rate": null,
+          "loss_rate": null,
+          "flat_rate": null,
+          "win_rate_non_flat": null,
+          "win_ci95": null,
+          "sample_insufficient": true,
+          "baselines": {
+            "always_long": {
+              "win": 0,
+              "loss": 0,
+              "flat": 0,
+              "n": 0,
+              "win_rate": null,
+              "loss_rate": null,
+              "flat_rate": null,
+              "win_rate_non_flat": null,
+              "win_ci95": null,
+              "sample_insufficient": true
+            },
+            "previous_direction": {
+              "win": 0,
+              "loss": 0,
+              "flat": 0,
+              "n": 0,
+              "win_rate": null,
+              "loss_rate": null,
+              "flat_rate": null,
+              "win_rate_non_flat": null,
+              "win_ci95": null,
+              "sample_insufficient": true
+            },
+            "random": {
+              "win": 0.0,
+              "loss": 0.0,
+              "flat": 0,
+              "n": 0.0,
+              "win_rate": null,
+              "loss_rate": null,
+              "flat_rate": null,
+              "win_rate_non_flat": null,
+              "win_ci95": null,
+              "sample_insufficient": true
+            }
+          },
+          "non_overlap": {
+            "win": 0,
+            "loss": 0,
+            "flat": 0,
+            "n": 0,
+            "win_rate": null,
+            "loss_rate": null,
+            "flat_rate": null,
+            "win_rate_non_flat": null,
+            "win_ci95": null,
+            "sample_insufficient": true,
+            "baselines": {
+              "always_long": {
+                "win": 0,
+                "loss": 0,
+                "flat": 0,
+                "n": 0,
+                "win_rate": null,
+                "loss_rate": null,
+                "flat_rate": null,
+                "win_rate_non_flat": null,
+                "win_ci95": null,
+                "sample_insufficient": true
+              },
+              "previous_direction": {
+                "win": 0,
+                "loss": 0,
+                "flat": 0,
+                "n": 0,
+                "win_rate": null,
+                "loss_rate": null,
+                "flat_rate": null,
+                "win_rate_non_flat": null,
+                "win_ci95": null,
+                "sample_insufficient": true
+              },
+              "random": {
+                "win": 0.0,
+                "loss": 0.0,
+                "flat": 0,
+                "n": 0.0,
+                "win_rate": null,
+                "loss_rate": null,
+                "flat_rate": null,
+                "win_rate_non_flat": null,
+                "win_ci95": null,
+                "sample_insufficient": true
+              }
+            },
+            "rule": "greedy_no_overlap_by_asset",
+            "n_calls": 0,
+            "n_eff": 0
+          }
+        },
+        "direction_filled": {
+          "win": 0,
+          "loss": 0,
+          "flat": 0,
+          "n": 0,
+          "win_rate": null,
+          "loss_rate": null,
+          "flat_rate": null,
+          "win_rate_non_flat": null,
+          "win_ci95": null,
+          "sample_insufficient": true,
+          "baselines": {
+            "always_long": {
+              "win": 0,
+              "loss": 0,
+              "flat": 0,
+              "n": 0,
+              "win_rate": null,
+              "loss_rate": null,
+              "flat_rate": null,
+              "win_rate_non_flat": null,
+              "win_ci95": null,
+              "sample_insufficient": true
+            },
+            "previous_direction": {
+              "win": 0,
+              "loss": 0,
+              "flat": 0,
+              "n": 0,
+              "win_rate": null,
+              "loss_rate": null,
+              "flat_rate": null,
+              "win_rate_non_flat": null,
+              "win_ci95": null,
+              "sample_insufficient": true
+            },
+            "random": {
+              "win": 0.0,
+              "loss": 0.0,
+              "flat": 0,
+              "n": 0.0,
+              "win_rate": null,
+              "loss_rate": null,
+              "flat_rate": null,
+              "win_rate_non_flat": null,
+              "win_ci95": null,
+              "sample_insufficient": true
+            }
+          },
+          "non_overlap": {
+            "win": 0,
+            "loss": 0,
+            "flat": 0,
+            "n": 0,
+            "win_rate": null,
+            "loss_rate": null,
+            "flat_rate": null,
+            "win_rate_non_flat": null,
+            "win_ci95": null,
+            "sample_insufficient": true,
+            "baselines": {
+              "always_long": {
+                "win": 0,
+                "loss": 0,
+                "flat": 0,
+                "n": 0,
+                "win_rate": null,
+                "loss_rate": null,
+                "flat_rate": null,
+                "win_rate_non_flat": null,
+                "win_ci95": null,
+                "sample_insufficient": true
+              },
+              "previous_direction": {
+                "win": 0,
+                "loss": 0,
+                "flat": 0,
+                "n": 0,
+                "win_rate": null,
+                "loss_rate": null,
+                "flat_rate": null,
+                "win_rate_non_flat": null,
+                "win_ci95": null,
+                "sample_insufficient": true
+              },
+              "random": {
+                "win": 0.0,
+                "loss": 0.0,
+                "flat": 0,
+                "n": 0.0,
+                "win_rate": null,
+                "loss_rate": null,
+                "flat_rate": null,
+                "win_rate_non_flat": null,
+                "win_ci95": null,
+                "sample_insufficient": true
+              }
+            },
+            "rule": "greedy_no_overlap_by_asset",
+            "n_calls": 0,
+            "n_eff": 0
+          }
+        }
       }
     },
     "by_version": {
       "v1.2": {
-        "hit": 12,
-        "miss": 36,
+        "hit": 15,
+        "miss": 33,
         "skip": 68,
-        "hit_rate": 25.0
+        "hit_rate": 31.2
       },
       "v1.3": {
         "hit": 6,
@@ -226,170 +3972,170 @@
         "hit_rate": 60.0
       },
       "v1.4": {
-        "hit": 205,
-        "miss": 520,
-        "skip": 1651,
-        "hit_rate": 28.3
+        "hit": 214,
+        "miss": 522,
+        "skip": 1640,
+        "hit_rate": 29.1
       },
       "v1.5": {
-        "hit": 34,
-        "miss": 67,
-        "skip": 967,
-        "hit_rate": 33.7
+        "hit": 10,
+        "miss": 20,
+        "skip": 282,
+        "hit_rate": 33.3
       },
       "v2.0": {
         "hit": 0,
         "miss": 0,
-        "skip": 720,
+        "skip": 735,
         "hit_rate": null
       }
     },
     "by_session": {
       "unknown": {
-        "hit": 222,
-        "miss": 559,
-        "skip": 1713,
-        "hit_rate": 28.4
+        "hit": 234,
+        "miss": 558,
+        "skip": 1702,
+        "hit_rate": 29.5
       },
       "ny": {
-        "hit": 9,
-        "miss": 12,
-        "skip": 501,
-        "hit_rate": 42.9
+        "hit": 5,
+        "miss": 4,
+        "skip": 273,
+        "hit_rate": 55.6
       },
       "tokio": {
-        "hit": 11,
-        "miss": 26,
-        "skip": 584,
-        "hit_rate": 29.7
+        "hit": 2,
+        "miss": 7,
+        "skip": 360,
+        "hit_rate": 22.2
       },
       "londres": {
-        "hit": 15,
-        "miss": 30,
-        "skip": 612,
-        "hit_rate": 33.3
+        "hit": 4,
+        "miss": 10,
+        "skip": 394,
+        "hit_rate": 28.6
       }
     },
     "by_decision": {
       "LONG": {
-        "hit": 170,
-        "miss": 441,
-        "skip": 27,
-        "hit_rate": 27.8
+        "hit": 177,
+        "miss": 425,
+        "skip": 13,
+        "hit_rate": 29.4
       },
       "WAIT": {
         "hit": 0,
         "miss": 0,
-        "skip": 1990,
+        "skip": 1964,
         "hit_rate": null
       },
       "SHORT": {
-        "hit": 78,
-        "miss": 177,
-        "skip": 5,
+        "hit": 68,
+        "miss": 154,
+        "skip": 3,
         "hit_rate": 30.6
       },
       "UNKNOWN": {
-        "hit": 9,
-        "miss": 9,
-        "skip": 789,
-        "hit_rate": 50.0
+        "hit": 0,
+        "miss": 0,
+        "skip": 254,
+        "hit_rate": null
       },
       "NO TRADE": {
         "hit": 0,
         "miss": 0,
-        "skip": 599,
+        "skip": 495,
         "hit_rate": null
       }
     },
     "by_probability": {
       "n/d": {
-        "hit": 217,
-        "miss": 566,
-        "skip": 3271,
-        "hit_rate": 27.7
+        "hit": 226,
+        "miss": 551,
+        "skip": 2642,
+        "hit_rate": 29.1
       },
       "50-60%": {
         "hit": 3,
-        "miss": 5,
+        "miss": 2,
         "skip": 17,
-        "hit_rate": 37.5
+        "hit_rate": 60.0
       },
       "60-70%": {
-        "hit": 5,
-        "miss": 6,
+        "hit": 6,
+        "miss": 5,
         "skip": 3,
-        "hit_rate": 45.5
+        "hit_rate": 54.5
       },
       "<50%": {
-        "hit": 32,
-        "miss": 50,
-        "skip": 119,
-        "hit_rate": 39.0
+        "hit": 10,
+        "miss": 21,
+        "skip": 67,
+        "hit_rate": 32.3
       }
     },
     "by_confidence": {
       "n/d": {
-        "hit": 212,
-        "miss": 550,
-        "skip": 1946,
-        "hit_rate": 27.8
+        "hit": 224,
+        "miss": 549,
+        "skip": 1921,
+        "hit_rate": 29.0
       },
       "50-60": {
         "hit": 1,
-        "miss": 2,
-        "skip": 516,
-        "hit_rate": 33.3
+        "miss": 0,
+        "skip": 298,
+        "hit_rate": 100.0
       },
       "60-70": {
-        "hit": 14,
-        "miss": 19,
-        "skip": 534,
-        "hit_rate": 42.4
+        "hit": 4,
+        "miss": 4,
+        "skip": 289,
+        "hit_rate": 50.0
       },
       ">=70": {
-        "hit": 30,
-        "miss": 56,
-        "skip": 345,
-        "hit_rate": 34.9
+        "hit": 16,
+        "miss": 26,
+        "skip": 157,
+        "hit_rate": 38.1
       },
       "<50": {
         "hit": 0,
         "miss": 0,
-        "skip": 69,
+        "skip": 64,
         "hit_rate": null
       }
     },
     "by_quality": {
       "n/d": {
-        "hit": 210,
-        "miss": 548,
-        "skip": 1647,
-        "hit_rate": 27.7
+        "hit": 222,
+        "miss": 547,
+        "skip": 1634,
+        "hit_rate": 28.9
       },
       "NO TRADE": {
         "hit": 0,
         "miss": 0,
-        "skip": 926,
+        "skip": 661,
         "hit_rate": null
       },
       "C": {
-        "hit": 4,
-        "miss": 2,
-        "skip": 405,
-        "hit_rate": 66.7
+        "hit": 2,
+        "miss": 0,
+        "skip": 250,
+        "hit_rate": 100.0
       },
       "B": {
-        "hit": 21,
-        "miss": 41,
-        "skip": 281,
-        "hit_rate": 33.9
+        "hit": 10,
+        "miss": 21,
+        "skip": 121,
+        "hit_rate": 32.3
       },
       "A": {
-        "hit": 20,
-        "miss": 30,
-        "skip": 125,
-        "hit_rate": 40.0
+        "hit": 9,
+        "miss": 7,
+        "skip": 48,
+        "hit_rate": 56.2
       },
       "A-": {
         "hit": 0,
@@ -399,9 +4145,9 @@
       },
       "B-": {
         "hit": 1,
-        "miss": 1,
-        "skip": 0,
-        "hit_rate": 50.0
+        "miss": 0,
+        "skip": 1,
+        "hit_rate": 100.0
       },
       "B+": {
         "hit": 1,
@@ -411,8 +4157,8 @@
       },
       "A+": {
         "hit": 0,
-        "miss": 2,
-        "skip": 8,
+        "miss": 1,
+        "skip": 6,
         "hit_rate": 0.0
       },
       "Dato no disponible": {
@@ -420,43 +4166,31 @@
         "miss": 0,
         "skip": 7,
         "hit_rate": null
-      },
-      "N/A": {
-        "hit": 0,
-        "miss": 0,
-        "skip": 8,
-        "hit_rate": null
-      },
-      "NO_TRADE": {
-        "hit": 0,
-        "miss": 0,
-        "skip": 2,
-        "hit_rate": null
       }
     },
     "by_setup_score": {
       "n/d": {
-        "hit": 257,
-        "miss": 627,
-        "skip": 2916,
-        "hit_rate": 29.1
+        "hit": 245,
+        "miss": 579,
+        "skip": 2223,
+        "hit_rate": 29.7
       },
       "<70 (descartar)": {
         "hit": 0,
         "miss": 0,
-        "skip": 397,
+        "skip": 406,
         "hit_rate": null
       },
       "70-74 (B)": {
         "hit": 0,
         "miss": 0,
-        "skip": 56,
+        "skip": 57,
         "hit_rate": null
       },
       "75-84 (A)": {
         "hit": 0,
         "miss": 0,
-        "skip": 35,
+        "skip": 37,
         "hit_rate": null
       },
       "85-100 (A+)": {
@@ -468,66 +4202,972 @@
     },
     "by_risk_atr": {
       "n/d": {
-        "hit": 225,
-        "miss": 577,
-        "skip": 3338,
-        "hit_rate": 28.1
+        "hit": 234,
+        "miss": 563,
+        "skip": 2654,
+        "hit_rate": 29.4
       },
       "0.8-1.5 ATR": {
-        "hit": 5,
-        "miss": 17,
-        "skip": 7,
-        "hit_rate": 22.7
+        "hit": 4,
+        "miss": 8,
+        "skip": 6,
+        "hit_rate": 33.3
       },
       "1.5-2.5 ATR": {
-        "hit": 1,
-        "miss": 6,
+        "hit": 0,
+        "miss": 2,
         "skip": 1,
-        "hit_rate": 14.3
+        "hit_rate": 0.0
       },
       "<0.8 ATR": {
-        "hit": 26,
-        "miss": 27,
-        "skip": 64,
-        "hit_rate": 49.1
+        "hit": 7,
+        "miss": 6,
+        "skip": 68,
+        "hit_rate": 53.8
       }
     },
     "by_bias": {
       "n/d": {
-        "hit": 222,
-        "miss": 559,
-        "skip": 1922,
-        "hit_rate": 28.4
+        "hit": 234,
+        "miss": 558,
+        "skip": 1906,
+        "hit_rate": 29.5
       },
       "neutral (-25..25)": {
-        "hit": 3,
-        "miss": 4,
-        "skip": 546,
-        "hit_rate": 42.9
+        "hit": 0,
+        "miss": 0,
+        "skip": 321,
+        "hit_rate": null
       },
       "alcista (>25)": {
-        "hit": 11,
-        "miss": 33,
-        "skip": 345,
-        "hit_rate": 25.0
+        "hit": 8,
+        "miss": 15,
+        "skip": 178,
+        "hit_rate": 34.8
       },
       "bajista (<-25)": {
-        "hit": 21,
-        "miss": 31,
-        "skip": 597,
-        "hit_rate": 40.4
+        "hit": 3,
+        "miss": 6,
+        "skip": 324,
+        "hit_rate": 33.3
       }
     },
     "execution": {
-      "tp1": 7,
-      "tp2": 0,
-      "stop": 94,
-      "no_fill": 400,
+      "tp1": 4,
+      "stop": 84,
+      "no_fill": 386,
       "pending": 0,
-      "none": 210,
-      "r_sum": -101.98,
-      "r_mean": -1.01,
-      "n_r": 101
+      "none": 191,
+      "r_sum": -53.59,
+      "r_mean": -0.192,
+      "n_r": 279,
+      "by_bar_interval": {
+        "15m": {
+          "tp1": 0,
+          "stop": 20,
+          "no_fill": 43,
+          "pending": 0,
+          "none": 30,
+          "r_sum": -19.79,
+          "r_mean": -0.396,
+          "n_r": 50
+        },
+        "1h": {
+          "tp1": 4,
+          "stop": 64,
+          "no_fill": 343,
+          "pending": 0,
+          "none": 161,
+          "r_sum": -33.8,
+          "r_mean": -0.148,
+          "n_r": 229
+        }
+      }
+    },
+    "by_eval_version": {
+      "2": {
+        "rows": 756,
+        "overall": {
+          "hit": 24,
+          "miss": 43,
+          "skip": 689,
+          "calibration": {
+            "probability": 38.6,
+            "actual": 42.0,
+            "brier": 0.2642,
+            "n": 50,
+            "n_hits": 21,
+            "n_misses": 29
+          },
+          "hit_rate": 35.8
+        },
+        "bias": {
+          "hit": 267,
+          "miss": 422,
+          "skip": 67,
+          "hit_rate": 38.8
+        },
+        "direction_all": {
+          "win": 24,
+          "loss": 43,
+          "flat": 0,
+          "n": 67,
+          "win_rate": 35.8,
+          "loss_rate": 64.2,
+          "flat_rate": 0.0,
+          "win_rate_non_flat": 35.8,
+          "win_ci95": [
+            25.4,
+            47.8
+          ],
+          "sample_insufficient": false,
+          "baselines": {
+            "always_long": {
+              "win": 0,
+              "loss": 1,
+              "flat": 3,
+              "n": 4,
+              "win_rate": 0.0,
+              "loss_rate": 25.0,
+              "flat_rate": 75.0,
+              "win_rate_non_flat": 0.0,
+              "win_ci95": [
+                0.0,
+                49.0
+              ],
+              "sample_insufficient": true
+            },
+            "previous_direction": {
+              "win": 0,
+              "loss": 1,
+              "flat": 1,
+              "n": 2,
+              "win_rate": 0.0,
+              "loss_rate": 50.0,
+              "flat_rate": 50.0,
+              "win_rate_non_flat": 0.0,
+              "win_ci95": [
+                0.0,
+                65.8
+              ],
+              "sample_insufficient": true
+            },
+            "random": {
+              "win": 0.5,
+              "loss": 0.5,
+              "flat": 3,
+              "n": 4.0,
+              "win_rate": 12.5,
+              "loss_rate": 12.5,
+              "flat_rate": 75.0,
+              "win_rate_non_flat": 50.0,
+              "win_ci95": [
+                1.3,
+                60.4
+              ],
+              "sample_insufficient": true
+            }
+          },
+          "non_overlap": {
+            "win": 13,
+            "loss": 33,
+            "flat": 0,
+            "n": 46,
+            "win_rate": 28.3,
+            "loss_rate": 71.7,
+            "flat_rate": 0.0,
+            "win_rate_non_flat": 28.3,
+            "win_ci95": [
+              17.3,
+              42.5
+            ],
+            "sample_insufficient": false,
+            "baselines": {
+              "always_long": {
+                "win": 0,
+                "loss": 0,
+                "flat": 3,
+                "n": 3,
+                "win_rate": 0.0,
+                "loss_rate": 0.0,
+                "flat_rate": 100.0,
+                "win_rate_non_flat": null,
+                "win_ci95": [
+                  0.0,
+                  56.1
+                ],
+                "sample_insufficient": true
+              },
+              "previous_direction": {
+                "win": 0,
+                "loss": 0,
+                "flat": 1,
+                "n": 1,
+                "win_rate": 0.0,
+                "loss_rate": 0.0,
+                "flat_rate": 100.0,
+                "win_rate_non_flat": null,
+                "win_ci95": [
+                  0.0,
+                  79.3
+                ],
+                "sample_insufficient": true
+              },
+              "random": {
+                "win": 0.0,
+                "loss": 0.0,
+                "flat": 3,
+                "n": 3.0,
+                "win_rate": 0.0,
+                "loss_rate": 0.0,
+                "flat_rate": 100.0,
+                "win_rate_non_flat": null,
+                "win_ci95": [
+                  0.0,
+                  56.1
+                ],
+                "sample_insufficient": true
+              }
+            },
+            "rule": "union_greedy_no_overlap_by_asset",
+            "n_calls": 67,
+            "n_eff": 46
+          }
+        },
+        "direction_filled": {
+          "win": 6,
+          "loss": 23,
+          "flat": 0,
+          "n": 29,
+          "win_rate": 20.7,
+          "loss_rate": 79.3,
+          "flat_rate": 0.0,
+          "win_rate_non_flat": 20.7,
+          "win_ci95": [
+            9.8,
+            38.4
+          ],
+          "sample_insufficient": true,
+          "baselines": {
+            "always_long": {
+              "win": 0,
+              "loss": 0,
+              "flat": 1,
+              "n": 1,
+              "win_rate": 0.0,
+              "loss_rate": 0.0,
+              "flat_rate": 100.0,
+              "win_rate_non_flat": null,
+              "win_ci95": [
+                0.0,
+                79.3
+              ],
+              "sample_insufficient": true
+            },
+            "previous_direction": {
+              "win": 0,
+              "loss": 0,
+              "flat": 1,
+              "n": 1,
+              "win_rate": 0.0,
+              "loss_rate": 0.0,
+              "flat_rate": 100.0,
+              "win_rate_non_flat": null,
+              "win_ci95": [
+                0.0,
+                79.3
+              ],
+              "sample_insufficient": true
+            },
+            "random": {
+              "win": 0.0,
+              "loss": 0.0,
+              "flat": 1,
+              "n": 1.0,
+              "win_rate": 0.0,
+              "loss_rate": 0.0,
+              "flat_rate": 100.0,
+              "win_rate_non_flat": null,
+              "win_ci95": [
+                0.0,
+                79.3
+              ],
+              "sample_insufficient": true
+            }
+          },
+          "non_overlap": {
+            "win": 4,
+            "loss": 17,
+            "flat": 0,
+            "n": 21,
+            "win_rate": 19.0,
+            "loss_rate": 81.0,
+            "flat_rate": 0.0,
+            "win_rate_non_flat": 19.0,
+            "win_ci95": [
+              7.7,
+              40.0
+            ],
+            "sample_insufficient": true,
+            "baselines": {
+              "always_long": {
+                "win": 0,
+                "loss": 0,
+                "flat": 1,
+                "n": 1,
+                "win_rate": 0.0,
+                "loss_rate": 0.0,
+                "flat_rate": 100.0,
+                "win_rate_non_flat": null,
+                "win_ci95": [
+                  0.0,
+                  79.3
+                ],
+                "sample_insufficient": true
+              },
+              "previous_direction": {
+                "win": 0,
+                "loss": 0,
+                "flat": 1,
+                "n": 1,
+                "win_rate": 0.0,
+                "loss_rate": 0.0,
+                "flat_rate": 100.0,
+                "win_rate_non_flat": null,
+                "win_ci95": [
+                  0.0,
+                  79.3
+                ],
+                "sample_insufficient": true
+              },
+              "random": {
+                "win": 0.0,
+                "loss": 0.0,
+                "flat": 1,
+                "n": 1.0,
+                "win_rate": 0.0,
+                "loss_rate": 0.0,
+                "flat_rate": 100.0,
+                "win_rate_non_flat": null,
+                "win_ci95": [
+                  0.0,
+                  79.3
+                ],
+                "sample_insufficient": true
+              }
+            },
+            "rule": "union_greedy_no_overlap_by_asset",
+            "n_calls": 29,
+            "n_eff": 21
+          }
+        },
+        "execution": {
+          "tp1": 3,
+          "stop": 11,
+          "no_fill": 22,
+          "pending": 0,
+          "none": 15,
+          "r_sum": -9.3,
+          "r_mean": -0.665,
+          "n_r": 14,
+          "by_bar_interval": {
+            "unknown": {
+              "tp1": 3,
+              "stop": 11,
+              "no_fill": 22,
+              "pending": 0,
+              "none": 15,
+              "r_sum": -9.3,
+              "r_mean": -0.665,
+              "n_r": 14
+            }
+          }
+        }
+      },
+      "3": {
+        "rows": 3538,
+        "overall": {
+          "hit": 233,
+          "miss": 584,
+          "skip": 2721,
+          "calibration": {
+            "probability": 46.4,
+            "actual": 37.3,
+            "brier": 0.2409,
+            "n": 51,
+            "n_hits": 19,
+            "n_misses": 32
+          },
+          "hit_rate": 28.5
+        },
+        "bias": {
+          "hit": 978,
+          "miss": 2178,
+          "skip": 382,
+          "hit_rate": 31.0
+        },
+        "direction_all": {
+          "win": 233,
+          "loss": 584,
+          "flat": 0,
+          "n": 817,
+          "win_rate": 28.5,
+          "loss_rate": 71.5,
+          "flat_rate": 0.0,
+          "win_rate_non_flat": 28.5,
+          "win_ci95": [
+            25.5,
+            31.7
+          ],
+          "sample_insufficient": false,
+          "baselines": {
+            "always_long": {
+              "win": 0,
+              "loss": 1,
+              "flat": 0,
+              "n": 1,
+              "win_rate": 0.0,
+              "loss_rate": 100.0,
+              "flat_rate": 0.0,
+              "win_rate_non_flat": 0.0,
+              "win_ci95": [
+                0.0,
+                79.3
+              ],
+              "sample_insufficient": true
+            },
+            "previous_direction": {
+              "win": 0,
+              "loss": 0,
+              "flat": 0,
+              "n": 0,
+              "win_rate": null,
+              "loss_rate": null,
+              "flat_rate": null,
+              "win_rate_non_flat": null,
+              "win_ci95": null,
+              "sample_insufficient": true
+            },
+            "random": {
+              "win": 0.5,
+              "loss": 0.5,
+              "flat": 0,
+              "n": 1.0,
+              "win_rate": 50.0,
+              "loss_rate": 50.0,
+              "flat_rate": 0.0,
+              "win_rate_non_flat": 50.0,
+              "win_ci95": [
+                5.5,
+                94.5
+              ],
+              "sample_insufficient": true
+            }
+          },
+          "non_overlap": {
+            "win": 99,
+            "loss": 252,
+            "flat": 0,
+            "n": 351,
+            "win_rate": 28.2,
+            "loss_rate": 71.8,
+            "flat_rate": 0.0,
+            "win_rate_non_flat": 28.2,
+            "win_ci95": [
+              23.8,
+              33.1
+            ],
+            "sample_insufficient": false,
+            "baselines": {
+              "always_long": {
+                "win": 0,
+                "loss": 1,
+                "flat": 0,
+                "n": 1,
+                "win_rate": 0.0,
+                "loss_rate": 100.0,
+                "flat_rate": 0.0,
+                "win_rate_non_flat": 0.0,
+                "win_ci95": [
+                  0.0,
+                  79.3
+                ],
+                "sample_insufficient": true
+              },
+              "previous_direction": {
+                "win": 0,
+                "loss": 0,
+                "flat": 0,
+                "n": 0,
+                "win_rate": null,
+                "loss_rate": null,
+                "flat_rate": null,
+                "win_rate_non_flat": null,
+                "win_ci95": null,
+                "sample_insufficient": true
+              },
+              "random": {
+                "win": 0.5,
+                "loss": 0.5,
+                "flat": 0,
+                "n": 1.0,
+                "win_rate": 50.0,
+                "loss_rate": 50.0,
+                "flat_rate": 0.0,
+                "win_rate_non_flat": 50.0,
+                "win_ci95": [
+                  5.5,
+                  94.5
+                ],
+                "sample_insufficient": true
+              }
+            },
+            "rule": "union_greedy_no_overlap_by_asset",
+            "n_calls": 817,
+            "n_eff": 351
+          }
+        },
+        "direction_filled": {
+          "win": 59,
+          "loss": 223,
+          "flat": 0,
+          "n": 282,
+          "win_rate": 20.9,
+          "loss_rate": 79.1,
+          "flat_rate": 0.0,
+          "win_rate_non_flat": 20.9,
+          "win_ci95": [
+            16.6,
+            26.0
+          ],
+          "sample_insufficient": false,
+          "baselines": {
+            "always_long": {
+              "win": 0,
+              "loss": 0,
+              "flat": 0,
+              "n": 0,
+              "win_rate": null,
+              "loss_rate": null,
+              "flat_rate": null,
+              "win_rate_non_flat": null,
+              "win_ci95": null,
+              "sample_insufficient": true
+            },
+            "previous_direction": {
+              "win": 0,
+              "loss": 0,
+              "flat": 0,
+              "n": 0,
+              "win_rate": null,
+              "loss_rate": null,
+              "flat_rate": null,
+              "win_rate_non_flat": null,
+              "win_ci95": null,
+              "sample_insufficient": true
+            },
+            "random": {
+              "win": 0.0,
+              "loss": 0.0,
+              "flat": 0,
+              "n": 0.0,
+              "win_rate": null,
+              "loss_rate": null,
+              "flat_rate": null,
+              "win_rate_non_flat": null,
+              "win_ci95": null,
+              "sample_insufficient": true
+            }
+          },
+          "non_overlap": {
+            "win": 32,
+            "loss": 129,
+            "flat": 0,
+            "n": 161,
+            "win_rate": 19.9,
+            "loss_rate": 80.1,
+            "flat_rate": 0.0,
+            "win_rate_non_flat": 19.9,
+            "win_ci95": [
+              14.4,
+              26.7
+            ],
+            "sample_insufficient": false,
+            "baselines": {
+              "always_long": {
+                "win": 0,
+                "loss": 0,
+                "flat": 0,
+                "n": 0,
+                "win_rate": null,
+                "loss_rate": null,
+                "flat_rate": null,
+                "win_rate_non_flat": null,
+                "win_ci95": null,
+                "sample_insufficient": true
+              },
+              "previous_direction": {
+                "win": 0,
+                "loss": 0,
+                "flat": 0,
+                "n": 0,
+                "win_rate": null,
+                "loss_rate": null,
+                "flat_rate": null,
+                "win_rate_non_flat": null,
+                "win_ci95": null,
+                "sample_insufficient": true
+              },
+              "random": {
+                "win": 0.0,
+                "loss": 0.0,
+                "flat": 0,
+                "n": 0.0,
+                "win_rate": null,
+                "loss_rate": null,
+                "flat_rate": null,
+                "win_rate_non_flat": null,
+                "win_ci95": null,
+                "sample_insufficient": true
+              }
+            },
+            "rule": "union_greedy_no_overlap_by_asset",
+            "n_calls": 282,
+            "n_eff": 161
+          }
+        },
+        "execution": {
+          "tp1": 4,
+          "stop": 83,
+          "no_fill": 378,
+          "pending": 0,
+          "none": 195,
+          "r_sum": -92.68,
+          "r_mean": -1.065,
+          "n_r": 87,
+          "by_bar_interval": {
+            "unknown": {
+              "tp1": 4,
+              "stop": 83,
+              "no_fill": 378,
+              "pending": 0,
+              "none": 195,
+              "r_sum": -92.68,
+              "r_mean": -1.065,
+              "n_r": 87
+            }
+          }
+        }
+      },
+      "10": {
+        "rows": 3553,
+        "overall": {
+          "hit": 245,
+          "miss": 579,
+          "skip": 2729,
+          "calibration": {
+            "probability": 47.4,
+            "actual": 40.4,
+            "brier": 0.2424,
+            "n": 47,
+            "n_hits": 19,
+            "n_misses": 28
+          },
+          "hit_rate": 29.7
+        },
+        "bias": {
+          "hit": 1004,
+          "miss": 2215,
+          "skip": 334,
+          "hit_rate": 31.2
+        },
+        "direction_all": {
+          "win": 245,
+          "loss": 244,
+          "flat": 335,
+          "n": 824,
+          "win_rate": 29.7,
+          "loss_rate": 29.6,
+          "flat_rate": 40.7,
+          "win_rate_non_flat": 50.1,
+          "win_ci95": [
+            26.7,
+            32.9
+          ],
+          "sample_insufficient": false,
+          "baselines": {
+            "always_long": {
+              "win": 253,
+              "loss": 236,
+              "flat": 335,
+              "n": 824,
+              "win_rate": 30.7,
+              "loss_rate": 28.6,
+              "flat_rate": 40.7,
+              "win_rate_non_flat": 51.7,
+              "win_ci95": [
+                27.7,
+                33.9
+              ],
+              "sample_insufficient": false
+            },
+            "previous_direction": {
+              "win": 240,
+              "loss": 245,
+              "flat": 328,
+              "n": 813,
+              "win_rate": 29.5,
+              "loss_rate": 30.1,
+              "flat_rate": 40.3,
+              "win_rate_non_flat": 49.5,
+              "win_ci95": [
+                26.5,
+                32.7
+              ],
+              "sample_insufficient": false
+            },
+            "random": {
+              "win": 244.5,
+              "loss": 244.5,
+              "flat": 335,
+              "n": 824.0,
+              "win_rate": 29.7,
+              "loss_rate": 29.7,
+              "flat_rate": 40.7,
+              "win_rate_non_flat": 50.0,
+              "win_ci95": [
+                26.7,
+                32.9
+              ],
+              "sample_insufficient": false
+            }
+          },
+          "non_overlap": {
+            "win": 104,
+            "loss": 104,
+            "flat": 145,
+            "n": 353,
+            "win_rate": 29.5,
+            "loss_rate": 29.5,
+            "flat_rate": 41.1,
+            "win_rate_non_flat": 50.0,
+            "win_ci95": [
+              24.9,
+              34.4
+            ],
+            "sample_insufficient": false,
+            "baselines": {
+              "always_long": {
+                "win": 103,
+                "loss": 105,
+                "flat": 145,
+                "n": 353,
+                "win_rate": 29.2,
+                "loss_rate": 29.7,
+                "flat_rate": 41.1,
+                "win_rate_non_flat": 49.5,
+                "win_ci95": [
+                  24.7,
+                  34.1
+                ],
+                "sample_insufficient": false
+              },
+              "previous_direction": {
+                "win": 96,
+                "loss": 108,
+                "flat": 138,
+                "n": 342,
+                "win_rate": 28.1,
+                "loss_rate": 31.6,
+                "flat_rate": 40.4,
+                "win_rate_non_flat": 47.1,
+                "win_ci95": [
+                  23.6,
+                  33.1
+                ],
+                "sample_insufficient": false
+              },
+              "random": {
+                "win": 104.0,
+                "loss": 104.0,
+                "flat": 145,
+                "n": 353.0,
+                "win_rate": 29.5,
+                "loss_rate": 29.5,
+                "flat_rate": 41.1,
+                "win_rate_non_flat": 50.0,
+                "win_ci95": [
+                  24.9,
+                  34.4
+                ],
+                "sample_insufficient": false
+              }
+            },
+            "rule": "union_greedy_no_overlap_by_asset",
+            "n_calls": 824,
+            "n_eff": 353
+          }
+        },
+        "direction_filled": {
+          "win": 61,
+          "loss": 126,
+          "flat": 92,
+          "n": 279,
+          "win_rate": 21.9,
+          "loss_rate": 45.2,
+          "flat_rate": 33.0,
+          "win_rate_non_flat": 32.6,
+          "win_ci95": [
+            17.4,
+            27.1
+          ],
+          "sample_insufficient": false,
+          "baselines": {
+            "always_long": {
+              "win": 42,
+              "loss": 145,
+              "flat": 92,
+              "n": 279,
+              "win_rate": 15.1,
+              "loss_rate": 52.0,
+              "flat_rate": 33.0,
+              "win_rate_non_flat": 22.5,
+              "win_ci95": [
+                11.3,
+                19.7
+              ],
+              "sample_insufficient": false
+            },
+            "previous_direction": {
+              "win": 60,
+              "loss": 127,
+              "flat": 90,
+              "n": 277,
+              "win_rate": 21.7,
+              "loss_rate": 45.8,
+              "flat_rate": 32.5,
+              "win_rate_non_flat": 32.1,
+              "win_ci95": [
+                17.2,
+                26.9
+              ],
+              "sample_insufficient": false
+            },
+            "random": {
+              "win": 93.5,
+              "loss": 93.5,
+              "flat": 92,
+              "n": 279.0,
+              "win_rate": 33.5,
+              "loss_rate": 33.5,
+              "flat_rate": 33.0,
+              "win_rate_non_flat": 50.0,
+              "win_ci95": [
+                28.2,
+                39.2
+              ],
+              "sample_insufficient": false
+            }
+          },
+          "non_overlap": {
+            "win": 32,
+            "loss": 68,
+            "flat": 60,
+            "n": 160,
+            "win_rate": 20.0,
+            "loss_rate": 42.5,
+            "flat_rate": 37.5,
+            "win_rate_non_flat": 32.0,
+            "win_ci95": [
+              14.5,
+              26.9
+            ],
+            "sample_insufficient": false,
+            "baselines": {
+              "always_long": {
+                "win": 19,
+                "loss": 81,
+                "flat": 60,
+                "n": 160,
+                "win_rate": 11.9,
+                "loss_rate": 50.6,
+                "flat_rate": 37.5,
+                "win_rate_non_flat": 19.0,
+                "win_ci95": [
+                  7.7,
+                  17.8
+                ],
+                "sample_insufficient": false
+              },
+              "previous_direction": {
+                "win": 31,
+                "loss": 69,
+                "flat": 58,
+                "n": 158,
+                "win_rate": 19.6,
+                "loss_rate": 43.7,
+                "flat_rate": 36.7,
+                "win_rate_non_flat": 31.0,
+                "win_ci95": [
+                  14.2,
+                  26.5
+                ],
+                "sample_insufficient": false
+              },
+              "random": {
+                "win": 50.0,
+                "loss": 50.0,
+                "flat": 60,
+                "n": 160.0,
+                "win_rate": 31.2,
+                "loss_rate": 31.2,
+                "flat_rate": 37.5,
+                "win_rate_non_flat": 50.0,
+                "win_ci95": [
+                  24.6,
+                  38.8
+                ],
+                "sample_insufficient": false
+              }
+            },
+            "rule": "union_greedy_no_overlap_by_asset",
+            "n_calls": 279,
+            "n_eff": 160
+          }
+        },
+        "execution": {
+          "tp1": 4,
+          "stop": 84,
+          "no_fill": 386,
+          "pending": 0,
+          "none": 191,
+          "r_sum": -53.59,
+          "r_mean": -0.192,
+          "n_r": 279,
+          "by_bar_interval": {
+            "15m": {
+              "tp1": 0,
+              "stop": 20,
+              "no_fill": 43,
+              "pending": 0,
+              "none": 30,
+              "r_sum": -19.79,
+              "r_mean": -0.396,
+              "n_r": 50
+            },
+            "1h": {
+              "tp1": 4,
+              "stop": 64,
+              "no_fill": 343,
+              "pending": 0,
+              "none": 161,
+              "r_sum": -33.8,
+              "r_mean": -0.148,
+              "n_r": 229
+            }
+          }
+        }
+      }
     }
   }
 }
