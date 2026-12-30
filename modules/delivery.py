@@ -929,13 +929,11 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         if (typeof v === 'number' && isFinite(v)) {{
             var s = Math.round(Math.max(-100, Math.min(100, v)));
             var label, color;
-            if (s >= 80) {{ label = 'STRONG BULL'; color = COLOR_BULL; }}
-            else if (s >= 60) {{ label = 'BULLISH'; color = COLOR_BULL; }}
-            else if (s >= 40) {{ label = 'MILD BULL'; color = COLOR_BULL; }}
-            else if (s > -40) {{ label = 'NEUTRAL'; color = COLOR_NEUTRAL; }}
-            else if (s > -60) {{ label = 'MILD BEAR'; color = COLOR_BEAR; }}
-            else if (s > -80) {{ label = 'BEARISH'; color = COLOR_BEAR; }}
-            else {{ label = 'STRONG BEAR'; color = COLOR_BEAR; }}
+            if (s >= 60) {{ label = 'MUY ALCISTA'; color = COLOR_BULL; }}
+            else if (s >= 25) {{ label = 'ALCISTA'; color = COLOR_BULL; }}
+            else if (s > -25) {{ label = 'NEUTRAL'; color = COLOR_NEUTRAL; }}
+            else if (s > -60) {{ label = 'BAJISTA'; color = COLOR_BEAR; }}
+            else {{ label = 'MUY BAJISTA'; color = COLOR_BEAR; }}
             return {{ score: s, label: label, color: color }};
         }}
         var t = (v === null || v === undefined) ? '' : String(v).toLowerCase();
@@ -1888,6 +1886,7 @@ def save_html(
     primary_label: str = "",
     structured: dict | None = None,
     perf: dict | None = None,
+    now_utc: datetime | None = None,
 ) -> str:
     """
     Guarda el brief como HTML y opcionalmente lo abre en el navegador.
@@ -1895,12 +1894,14 @@ def save_html(
     Returns:
         Ruta del archivo generado
     """
-    header_subtitle = build_header_subtitle()
-    # Fecha plana solo para el <title> de la pestaña del navegador.
-    now_local = datetime.now()
-    tab_date = f"{now_local.day:02d} de {SPANISH_MONTHS[now_local.month]} {now_local.year}"
+    header_subtitle = build_header_subtitle(now_utc)
+    # Fecha plana para el <title>, tomada de la sesión fijada al inicio.
+    snap = session_snapshot(now_utc)
+    ref_date = snap["date"]
+    tab_date = (f"{ref_date.day:02d} de {SPANISH_MONTHS[ref_date.month]} "
+                f"{ref_date.year}")
 
-    filename = dated_name("brief", "html")
+    filename = dated_name("brief", "html", now_utc=now_utc)
     filepath = os.path.join(output_dir, filename)
 
     # Banner de contingencia (vacío en ejecución normal)
@@ -1962,9 +1963,10 @@ def save_html(
     return filepath
 
 
-def save_markdown(brief_text: str, output_dir: str) -> str:
+def save_markdown(brief_text: str, output_dir: str,
+                  now_utc: datetime | None = None) -> str:
     """Guarda el brief como archivo Markdown (fecha + sesión)."""
-    filename = dated_name("brief", "md")
+    filename = dated_name("brief", "md", now_utc=now_utc)
     filepath = os.path.join(output_dir, filename)
 
     os.makedirs(output_dir, exist_ok=True)
@@ -2042,8 +2044,18 @@ def deliver_brief(brief_text: str, method: str, config: dict) -> dict:
     )
     results["report_title"] = metadata["report_title"]
 
+    run_utc = config.get("run_utc")
+    if isinstance(run_utc, str):
+        try:
+            run_utc = datetime.fromisoformat(run_utc.replace("Z", "+00:00"))
+        except ValueError:
+            run_utc = None
     # Siempre guardar el Markdown como respaldo
-    md_path = save_markdown(final_brief, config.get("output_dir", "output"))
+    if run_utc is not None:
+        md_path = save_markdown(
+            final_brief, config.get("output_dir", "output"), now_utc=run_utc)
+    else:
+        md_path = save_markdown(final_brief, config.get("output_dir", "output"))
     results["markdown"] = md_path
 
     should_generate_html = method in ("html", "telegram", "both")
@@ -2063,6 +2075,7 @@ def deliver_brief(brief_text: str, method: str, config: dict) -> dict:
             primary_label=primary_label,
             structured=config.get("structured"),
             perf=config.get("perf"),
+            now_utc=run_utc,
         )
         results["html"] = html_path
 

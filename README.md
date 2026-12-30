@@ -143,7 +143,7 @@ Loop de rendimiento (offline; en CI corre antes del brief y no lo bloquea):
 
 | Capa | Fuente | Frecuencia | Edge |
 |------|--------|------------|------|
-| Precios tradicionales | Yahoo Finance | 1h cache | Niveles, volumen (ratio de última vela completa + parcial de hoy marcado), VWAP intradía |
+| Precios tradicionales | Yahoo Finance | 1h cache | Niveles, volumen (ratio de última vela completa + parcial de hoy marcado), VWAP por sesión |
 | Crypto derivados | Binance Futures (ccxt) | 60s cache | OI, funding actual, L/S ratio, taker buy/sell |
 | Funding histórico | Binance fapi | 30min cache | Percentil 90d → detección de extremos crowded |
 | Liquidaciones 24h | Binance klines (wick proxy) | 5min cache | Zonas de stops barridos, smart money sweeps |
@@ -157,16 +157,16 @@ Loop de rendimiento (offline; en CI corre antes del brief y no lo bloquea):
 | **Curva yield + liquidez Fed** | **FRED (St. Louis Fed)** | **6h cache** | **Spread 10Y-2Y inversion (85% recession indicator), RRP/TGA delta semanal (Fed drain vs liquidez)** |
 | **VIX term structure** | **Yahoo (^VIX9D, ^VIX3M, ^VVIX)** | **1h cache** | **Contango (calma) vs backwardation (stress) → regime shift 2-4 semanas** |
 | **Sector rotation** | **Yahoo (XLK, XLF, XLE, XLY, XLU)** | **1h cache** | **Risk-on (Tech lead) vs risk-off (Utilities lead) vs inflación (Energy lead)** |
-| **Correlación cruzada** | **Yahoo (retornos diarios recientes)** | **1h cache** | **Matriz Pearson entre activos → confluencia/divergencia** |
+| **Correlación cruzada** | **Yahoo (retornos diarios alineados 90d)** | **1h cache** | **Matriz Pearson entre activos con `n_eff` → confluencia/divergencia** |
 
 Todas las fuentes corren en paralelo con `ThreadPoolExecutor(max_workers=8)`.
 Tiempo total típico: **10-15s en cold cache, <1s en warm cache.**
 
 > **Fallbacks en la nube (geobloqueo de Binance).** Las IPs de datacenter de
 > GitHub Actions reciben `HTTP 451` de Binance. El proyecto lo resuelve solo:
-> precio + OHLCV caen a `data-api.binance.vision` (mirror spot, sin geobloqueo)
-> y los datos de futuros (funding, OI, L/S, liquidaciones) a **OKX**. En local
-> sigue usando Binance directamente. Transparente, sin configuración.
+> precio, OHLCV multi-TF y derivados caen a **Bybit linear perpetual** primero y
+> a **OKX USDT Swap** después (nunca se mezclan velas spot con derivados). En
+> local sigue usando Binance directamente. Transparente, sin configuración.
 
 ---
 
@@ -177,22 +177,32 @@ Tiempo total típico: **10-15s en cold cache, <1s en warm cache.**
    decorado con `@cached("categoria")` para reusar resultados dentro de su TTL.
 
 2. **Post-procesamiento numérico** (`modules/indicators.py` + `modules/bias_engine.py`)
-   Para cada activo (crypto 1d+4h y tradicionales 1d):
-   - Computa EMA20/55/200, RSI14, MACD, ATR, Bollinger %B, ADX.
-   - Computa **z-score 30d, máximo drawdown 30d y volatilidad realizada 30d**.
+   Para cada activo (crypto 1w/1d/4h/1h/15m; tradicionales principales 1w/1d/1h/15m):
+   - Descarga velas **solo cerradas** (se descarta la vela en curso).
+   - Computa EMA10/20/55/200, RSI14, MACD, ATR, Bollinger %B, ADX.
+   - Computa **z-score 30d, máximo drawdown 30d y volatilidad realizada 30d**
+     sobre una ventana real de 30 días y anualiza según TF/mercado
+     (`sqrt(365·barras/día)` crypto, `sqrt(252·barras/día)` tradicional).
    - Calcula bias score -100..+100 con pesos:
      `trend 30% + momentum 25% + positioning 20% + sentiment 15% + volatility 10%`.
      El componente de volatilidad pondera el z-score (±2.5σ → ±0.25) y penaliza
      drawdowns < -3% (clamp ±0.3).
-   - Asigna etiqueta cualitativa (`Muy alcista | Alcista | Neutral | Bajista | Muy bajista`).
+   - Asigna etiqueta cualitativa con **bandas únicas** (motor y dashboard):
+     `>=60 Muy alcista · >=25 Alcista · >-25 Neutral · >-60 Bajista · <=-60 Muy bajista`.
+   - **QC determinista pre-LLM** (`modules/data_quality.py`): revisa rangos,
+     saltos anómalos, huecos de velas, antigüedad y fuente. Si falta un dato
+     crítico (BTC) fuerza `NO TRADE`; si falta otro activo, ese activo queda
+     `NO TRADE` y el resto sigue operable. El resumen QC se inyecta al prompt.
 
 3. **Construcción del prompt** (`modules/prompt_builder.py`)
    - **Sanitiza** el contexto con `_sanitize_node`: convierte `N/A`, `ERROR`,
      `none`, `null` o cadenas vacías en `None` para que el LLM nunca lea
      marcadores de error como datos reales.
    - Formatea TODO el contexto en un texto estructurado.
-   - Inyecta las secciones especiales: **INDICADORES TÉCNICOS**, **BIAS SCORES**,
-     **MATRIZ DE CORRELACIÓN**, **MÉTRICAS ADICIONALES** (z-score / drawdown /
+   - Inyecta las secciones especiales: **QC DETERMINISTA PRE-LLM**,
+     **INDICADORES TÉCNICOS** (multitemporales), **BIAS SCORES**,
+     **MATRIZ DE CORRELACIÓN** (alineada por fecha, ventana 90d, `n_eff` y
+     `—` en vez de `NaN→0`), **MÉTRICAS ADICIONALES** (z-score / drawdown /
      volatilidad), **OPTIONS FLOW**, **COT REPORT**, **LIQUIDACIONES 24h**,
      **FUNDING RÉGIMEN**, **EVENTOS MACRO HOY**, **NEWS & SENTIMENT**.
    - Anexa el template editable (`Prompt Maestro — Daily Market Intelligence
@@ -237,9 +247,14 @@ Tiempo total típico: **10-15s en cold cache, <1s en warm cache.**
      `ev_r` se marca `ev_r_calibrated=false` mientras no haya calibración
      empírica de `probability`; la UI lo muestra como `EV (no calibrado)`. Las
      correcciones quedan en `structured._decision_engine.corrections`.
+   - Valida el `price`/`nivel` cotizado por el LLM contra el snapshot ±0.5 %
+     (si difiere, lo corrige y guarda `price_llm`); separa `llm_bias` de
+     `engine_bias_score`; aplica el QC determinista (NO TRADE automático si
+     falta dato crítico).
    - Agrega una línea a `output/calls.jsonl` con: timestamp, ai_label,
-     prompt_version, structured, snapshot (precios + bias scores al momento),
-     `synthetic` y `evaluated=false`.
+     prompt_version, `indicator_version`, `bias_version`,
+     `decision_engine_version`, `versions`, structured, snapshot (precios +
+     bias scores al momento), `synthetic` y `evaluated=false`.
    - **Fallback sintético**: si el LLM no emitió el bloque JSON, se sintetiza
      uno mínimo desde los bias_scores (`build_synthetic_structured`) para que
      el logbook nunca quede vacío (queda marcado `synthetic=true`).
@@ -746,6 +761,16 @@ POR ACTIVO / POR PROMPT VERSION / POR SESIÓN / POR EVAL VERSION
   VIX/SILVER (yfinance 15m/1h), BRENT/DOW (yfinance 15m/1h) y US10Y/US02Y
   (yfinance diario). Para activos sin historia configurada sólo se evalúa
   dirección. La resolución usada por fila queda en `bar_interval`.
+- **Datos y calidad (Fase 2):** RSI Wilder devuelve 100/0/50 en rachas sin
+  pérdidas/ganancias o serie plana; L/S y taker de Binance se ordenan por
+  timestamp y castean strings; fallback de ingesta 100 % perpetuo
+  (Bybit → OKX); correlaciones Pearson alineadas por fecha en ventana 90d con
+  `n_eff` y sin `NaN→0`; CMC conserva `None` (no `0`); VWAP por sesión;
+  fechas/zonas con `zoneinfo` (UTC/NY) y sesión fijada al inicio de la corrida
+  con feriados de bolsa 2026–2027. `price`/`nivel` del LLM se valida contra el
+  snapshot ±0.5 %, `llm_bias` y `engine_bias_score` quedan separados y las
+  bandas de bias son únicas. El logbook guarda versiones de indicadores,
+  bias y motor de decisión.
 
 ### Calibración
 
@@ -1019,10 +1044,11 @@ explícitamente en `modules/cot_report.py`.
 ### Crypto sin precio/indicadores en la nube (Binance `451`)
 
 GitHub Actions corre en IPs de datacenter que Binance bloquea
-(`HTTP 451 restricted location`). Está resuelto automáticamente: precio + OHLCV
-caen a `data-api.binance.vision` (mirror spot) y los datos de futuros (funding,
-OI, L/S, liquidaciones) a **OKX**. En local sigue usando Binance. No requiere
-configuración; en el log verás `usando fallback ...` cuando aplique.
+(`HTTP 451 restricted location`). Está resuelto automáticamente: precio, OHLCV
+multi-TF y derivados caen a **Bybit linear perpetual** y, si falla, a **OKX
+USDT Swap** (sin mezclar spot con perp). En local sigue usando Binance. No
+requiere configuración; en el log verás `usando fallback perpetuo Bybit -> OKX`
+cuando aplique.
 
 ### Limpiar cache local
 
@@ -1058,6 +1084,7 @@ Remove-Item -Recurse -Force .\.cache
 | Hecho | Fase 20 (medición): feedback al prompt sin reglas obligatorias con muestras pequeñas — observaciones empíricas solo con `n>=30` y evidencia de Wilson; IC95 y n visibles; contrato de `probability` y sin techo fijo `+10pp`; `PROMPT_VERSION = v2.0.1` |
 | Hecho | Fase 21 (medición): muestra no solapada por activo (`n_calls` vs `n_eff`, Wilson sobre `n_eff`) para calls 4h/24h solapados; `stats_version=2` en `perf.json`, consola y panel HTML |
 | Hecho | Fase 22 (medición): estudio offline walk-forward de umbrales fijo vs `k*ATR14` (`scripts/eval_threshold_study.py`, solo lectura, sin cambios en producción) |
+| Hecho | Fase 23 (datos/calidad): RSI sin bug de racha pura; indicadores multi-TF solo con velas cerradas (1w/1d/4h/1h/15m); métricas 30d reales y anualización por TF/mercado; L/S y taker Binance ordenados/casteados; fallback de ingesta Bybit→OKX perpetuos; correlación alineada 90d con `n_eff`; CMC `None`; VWAP por sesión; fechas/DST/feriados y sesión fijada al inicio; QC determinista pre-LLM con NO TRADE automático; validación de `price` ±0.5 % vs snapshot; `llm_bias` vs `engine_bias_score` y bandas únicas; versiones de motores en `calls.jsonl` |
 | Pendiente | Alertas intradía (re-runs cada 30 min con bias score delta > threshold) |
 | Pendiente | Análisis de cohortes por modelo IA (hit rate por proveedor/modelo en el dashboard) |
 
@@ -1097,10 +1124,10 @@ Remove-Item -Recurse -Force .\.cache
   liquidaciones agregadas vía REST público gratuito. En local usa velas de
   Binance; en la nube, de OKX. Para data real se requeriría WebSocket
   `@forceOrder` o un proveedor pago tipo Coinglass.
-- En la nube los datos de derivados (funding/OI/L-S) provienen de **OKX**, porque
-  Binance geobloquea las IPs de GitHub Actions. Son ≈ equivalentes en BTC/ETH/SOL;
-  el L/S de OKX es un ratio de cuentas agregado, sin el desglose top-trader
-  account/position que da Binance (el bias engine no lo usa).
+- En la nube los datos de precio/OHLCV/derivados provienen de **Bybit linear
+  perp** y, si falla, de **OKX USDT Swap**, porque Binance geobloquea las IPs de
+  GitHub Actions. El L/S de OKX es un ratio de cuentas agregado, sin el
+  desglose top-trader account/position que da Binance (el bias engine no lo usa).
 - COT se publica solo viernes. En lunes-jueves los datos son de la semana anterior.
 - News sentiment requiere keys de CryptoPanic y Finnhub para habilitarse;
   sin ellas, esa sección queda vacía y el LLM cae al web grounding de Gemini.

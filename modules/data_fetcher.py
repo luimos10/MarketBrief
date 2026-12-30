@@ -9,13 +9,35 @@ import yfinance as yf
 import ccxt
 import requests
 import json
+import math
+import pandas as pd
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import logging
 
 from modules.cache import cached
 
 logger = logging.getLogger("MarketBrief")
+
+# Temporalidades que alimentan indicadores de señal en el pipeline del brief.
+# (timeframe, limite de velas por request)
+OHLCV_SPEC = (
+    ("15m", 1000),
+    ("1h", 1000),
+    ("4h", 400),
+    ("1d", 400),
+    ("1w", 260),
+)
+OHLCV_INTERVAL_SECONDS = {
+    "15m": 15 * 60,
+    "1h": 60 * 60,
+    "4h": 4 * 60 * 60,
+    "1d": 24 * 60 * 60,
+    "1w": 7 * 24 * 60 * 60,
+}
+CORR_LOOKBACK_DAYS = 90
+CORR_MIN_OBS = 10
 
 
 def _safe_int(value, default=0):
@@ -29,6 +51,129 @@ def _safe_int(value, default=0):
         return default
 
 
+def _safe_float(value, default=None):
+    """float() tolerante a None/NaN/inf/no numérico."""
+    if value is None or isinstance(value, bool):
+        return default
+    try:
+        f = float(value)
+    except (TypeError, ValueError):
+        return default
+    if not math.isfinite(f):
+        return default
+    return f
+
+
+def _filter_closed_ohlcv(rows, timeframe: str,
+                         now_utc: datetime | None = None) -> list:
+    """Filtra velas OHLCV ccxt/Bybit/OKX a solo velas CERRADAS.
+
+    Formato esperado: [[ts_ms, open, high, low, close, volume], ...].
+    Ordena ascendente por timestamp y devuelve una lista nueva.
+    """
+    if not rows:
+        return []
+    now = now_utc or datetime.now(timezone.utc)
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=timezone.utc)
+    now_ms = now.timestamp() * 1000.0
+    secs = OHLCV_INTERVAL_SECONDS.get(timeframe, 86400)
+    out = []
+    for c in rows:
+        try:
+            ts = float(c[0])
+        except (TypeError, ValueError, IndexError):
+            continue
+        # Una vela está cerrada si su cierre (apertura + duración) <= ahora.
+        if ts + secs * 1000.0 <= now_ms:
+            out.append([ts, float(c[1]), float(c[2]), float(c[3]),
+                        float(c[4]), float(c[5])])
+    out.sort(key=lambda x: x[0])
+    # Deduplicar por timestamp conservando la última lectura.
+    dedup = {}
+    for row in out:
+        dedup[row[0]] = row
+    return [dedup[k] for k in sorted(dedup)]
+
+
+def _filter_closed_df(df, timeframe: str,
+                      now_utc: datetime | None = None):
+    """Igual que `_filter_closed_ohlcv` pero para DataFrame de yfinance."""
+    if df is None or getattr(df, "empty", True):
+        return df
+    now = now_utc or datetime.now(timezone.utc)
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=timezone.utc)
+    secs = OHLCV_INTERVAL_SECONDS.get(timeframe, 86400)
+    keep = []
+    for ts in df.index:
+        try:
+            t = ts.to_pydatetime() if hasattr(ts, "to_pydatetime") else ts
+            if t.tzinfo is None:
+                t = t.replace(tzinfo=timezone.utc)
+            else:
+                t = t.astimezone(timezone.utc)
+            # Margen de 1 segundo para no perder velas cerradas justo al borde.
+            if (t + timedelta(seconds=secs)).timestamp() <= now.timestamp() + 1:
+                keep.append(ts)
+        except Exception:
+            continue
+    return df.loc[keep] if keep else df.iloc[0:0]
+
+
+def _resample_weekly_closed(df, now_utc: datetime | None = None):
+    """Resamplea velas diarias a semanales (lunes-domingo) solo cerradas."""
+    if df is None or getattr(df, "empty", True):
+        return df
+    tmp = df.copy()
+    ts_index = pd.to_datetime(tmp.index)
+    if getattr(ts_index, "tz", None) is not None:
+        ts_index = ts_index.tz_convert("UTC").tz_localize(None)
+    tmp.index = ts_index
+    # Lunes de la semana de cada vela diaria.
+    week_start = (tmp.index.normalize()
+                  - pd.to_timedelta(tmp.index.normalize().weekday, unit="D"))
+    tmp["_week_start"] = week_start
+    weekly = tmp.groupby("_week_start").agg({
+        "Open": "first", "High": "max", "Low": "min",
+        "Close": "last", "Volume": "sum",
+    })
+    weekly.index = pd.DatetimeIndex(weekly.index)
+    # Quitar semanas aún abiertas (lunes + 7 días > ahora).
+    now = now_utc or datetime.now(timezone.utc)
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=timezone.utc)
+    keep = [
+        idx for idx in weekly.index
+        if datetime(idx.year, idx.month, idx.day, tzinfo=timezone.utc)
+        + timedelta(days=7) <= now
+    ]
+    if not keep:
+        return weekly.iloc[0:0]
+    return weekly.loc[keep]
+
+
+def _ohlcv_last5(rows: list) -> list:
+    return [
+        {"open": c[1], "high": c[2], "low": c[3],
+         "close": c[4], "volume": c[5]}
+        for c in (rows or [])[-5:]
+    ]
+
+
+def _binance_rows_ascending(data) -> list:
+    """Ordena respuestas de /futures/data/* por timestamp ascendente.
+
+    La API devuelve las observaciones más recientes primero y los valores
+    numéricos como strings; normalizamos ambos para no usar la más vieja.
+    """
+    if not isinstance(data, list):
+        return []
+    rows = [d for d in data if isinstance(d, dict)]
+    rows.sort(key=lambda d: _safe_float(d.get("timestamp"), 0.0) or 0.0)
+    return rows
+
+
 @cached("yfinance_daily")
 def fetch_yfinance_data(symbols: dict) -> dict:
     """
@@ -37,16 +182,25 @@ def fetch_yfinance_data(symbols: dict) -> dict:
     Cacheado: 1h (velas diarias rara vez cambian intradía).
     """
     results = {}
+    now_utc = datetime.now(timezone.utc)
+    try:
+        from config import YFINANCE_PRINCIPAL
+        intraday_names = set(YFINANCE_PRINCIPAL) | {"Silver (XAGUSD)"}
+    except Exception:
+        intraday_names = set(symbols)
     for name, ticker in symbols.items():
         try:
             asset = yf.Ticker(ticker)
+            fetch_intraday = name in intraday_names
 
-            # Datos intraday (últimos 5 días, intervalos de 1h)
-            hist_1h = asset.history(period="5d", interval="1h")
+            # Datos intraday (3m 1h / 60d 15m) para indicadores multi-TF.
+            hist_1h = (asset.history(period="3mo", interval="1h")
+                       if fetch_intraday else pd.DataFrame())
+            hist_15m = (asset.history(period="60d", interval="15m")
+                        if fetch_intraday else pd.DataFrame())
 
-            # Datos daily (2y: permite EMA200 en indicadores; los escalares
-            # de abajo usan tail() sobre esta misma serie)
-            hist_daily = asset.history(period="2y", interval="1d")
+            # Datos daily (5y: EMA200 diaria + resample semanal con >200 velas)
+            hist_daily = asset.history(period="5y", interval="1d")
 
             if hist_daily.empty:
                 results[name] = {"error": "Sin datos disponibles"}
@@ -96,12 +250,21 @@ def fetch_yfinance_data(symbols: dict) -> dict:
             else:
                 vol_ratio = 0
 
-            # VWAP diario aproximado
+            # VWAP de la sesión actual (misma fecha local de las velas 1h)
             if not hist_1h.empty and len(hist_1h) > 0:
-                today_data = hist_1h.tail(24)
+                try:
+                    last_idx = hist_1h.index[-1]
+                    last_day = last_idx.date()
+                    today_data = hist_1h[
+                        [idx.date() == last_day for idx in hist_1h.index]
+                    ]
+                except Exception:
+                    today_data = hist_1h.tail(24)
                 if len(today_data) > 0 and today_data["Volume"].sum() > 0:
-                    vwap = (today_data["Close"] * today_data["Volume"]
-                            ).sum() / today_data["Volume"].sum()
+                    typical = ((today_data["High"] + today_data["Low"]
+                                + today_data["Close"]) / 3.0)
+                    vwap = (typical * today_data["Volume"]).sum() / \
+                        today_data["Volume"].sum()
                 else:
                     vwap = current_price
             else:
@@ -131,9 +294,13 @@ def fetch_yfinance_data(symbols: dict) -> dict:
                 "high_5d": round(high_5d, 4),
                 "low_5d": round(low_5d, 4),
                 "precio_sobre_vwap": current_price > vwap,
-                # Serie completa para indicadores (se elimina del output
-                # final tras computarlos — ver compute_indicators_from_consolidated)
-                "_hist_daily_full": hist_daily,
+                # Series completas para indicadores multi-TF (solo velas
+                # cerradas; se eliminan del output final tras computarlas).
+                "_hist_daily_full": _filter_closed_df(hist_daily, "1d", now_utc),
+                "_hist_weekly_full": _resample_weekly_closed(
+                    _filter_closed_df(hist_daily, "1d", now_utc), now_utc),
+                "_hist_1h_full": _filter_closed_df(hist_1h, "1h", now_utc),
+                "_hist_15m_full": _filter_closed_df(hist_15m, "15m", now_utc),
             }
             if vol_ratio_hoy is not None:
                 results[name]["volumen_hoy_parcial_ratio"] = round(vol_ratio_hoy, 2)
@@ -154,6 +321,7 @@ def fetch_crypto_data(symbol_pair: str = "BTC/USDT",
     Cacheado: 60s (ticker realtime).
     """
     result = {}
+    now_utc = datetime.now(timezone.utc)
     try:
         exchange = ccxt.binance({
             "enableRateLimit": True,
@@ -199,26 +367,19 @@ def fetch_crypto_data(symbol_pair: str = "BTC/USDT",
         except Exception as e:
             logger.warning(f"[{symbol_raw}] order book: {e}")
 
-        # OHLCV — Guardamos LISTA COMPLETA para indicadores (no solo last 5)
-        try:
-            candles_4h = exchange.fetch_ohlcv(symbol_pair, "4h", limit=200)
-            candles_1d = exchange.fetch_ohlcv(symbol_pair, "1d", limit=200)
-            result["_ohlcv_4h_full"] = candles_4h
-            result["_ohlcv_1d_full"] = candles_1d
-            result["candles_4h_last5"] = [
-                {"open": c[1], "high": c[2], "low": c[3],
-                 "close": c[4], "volume": c[5]}
-                for c in candles_4h[-5:]
-            ]
-            result["candles_1d_last5"] = [
-                {"open": c[1], "high": c[2], "low": c[3],
-                 "close": c[4], "volume": c[5]}
-                for c in candles_1d[-5:]
-            ]
-        except Exception as e:
-            logger.warning(f"[{symbol_raw}] OHLCV: {e}")
+        # OHLCV multi-TF — LISTA COMPLETA de velas CERRADAS para indicadores
+        for tf, limit in OHLCV_SPEC:
+            try:
+                raw_candles = exchange.fetch_ohlcv(symbol_pair, tf, limit=limit)
+                candles = _filter_closed_ohlcv(raw_candles, tf, now_utc)
+                if not candles:
+                    continue
+                result[f"_ohlcv_{tf}_full"] = candles
+                result[f"candles_{tf}_last5"] = _ohlcv_last5(candles)
+            except Exception as e:
+                logger.warning(f"[{symbol_raw}] OHLCV {tf}: {e}")
 
-        # Long/Short Ratio
+        # Long/Short Ratio (ordenar por timestamp; la API viene newest-first)
         try:
             resp = requests.get(
                 "https://fapi.binance.com/futures/data/globalLongShortAccountRatio",
@@ -226,22 +387,25 @@ def fetch_crypto_data(symbol_pair: str = "BTC/USDT",
                 timeout=10,
             )
             if resp.status_code == 200:
-                ls_data = resp.json()
-                latest = ls_data[0] if ls_data else {}
-                result["long_short_ratio"] = latest.get("longShortRatio")
-                result["long_account_pct"] = latest.get("longAccount")
-                result["short_account_pct"] = latest.get("shortAccount")
+                ls_data = _binance_rows_ascending(resp.json())
+                latest = ls_data[-1] if ls_data else {}
+                result["long_short_ratio"] = _safe_float(
+                    latest.get("longShortRatio"))
+                result["long_account_pct"] = _safe_float(
+                    latest.get("longAccount"))
+                result["short_account_pct"] = _safe_float(
+                    latest.get("shortAccount"))
                 result["long_short_trend_5h"] = [
-                    {"ratio": d.get("longShortRatio"),
-                     "long_pct": d.get("longAccount"),
-                     "short_pct": d.get("shortAccount")}
-                    for d in ls_data
+                    {"ratio": _safe_float(d.get("longShortRatio")),
+                     "long_pct": _safe_float(d.get("longAccount")),
+                     "short_pct": _safe_float(d.get("shortAccount"))}
+                    for d in ls_data[-5:]
                 ]
         except Exception as e:
             logger.warning(f"[{symbol_raw}] L/S ratio: {e}")
             result["long_short_ratio"] = "N/A"
 
-        # Taker Buy/Sell Volume
+        # Taker Buy/Sell Volume (ordenar por timestamp y castear strings)
         try:
             resp = requests.get(
                 "https://fapi.binance.com/futures/data/takerlongshortRatio",
@@ -249,16 +413,17 @@ def fetch_crypto_data(symbol_pair: str = "BTC/USDT",
                 timeout=10,
             )
             if resp.status_code == 200:
-                taker_data = resp.json()
-                latest = taker_data[0] if taker_data else {}
-                result["taker_buy_sell_ratio"] = latest.get("buySellRatio")
-                result["taker_buy_vol"] = latest.get("buyVol")
-                result["taker_sell_vol"] = latest.get("sellVol")
+                taker_data = _binance_rows_ascending(resp.json())
+                latest = taker_data[-1] if taker_data else {}
+                result["taker_buy_sell_ratio"] = _safe_float(
+                    latest.get("buySellRatio"))
+                result["taker_buy_vol"] = _safe_float(latest.get("buyVol"))
+                result["taker_sell_vol"] = _safe_float(latest.get("sellVol"))
         except Exception as e:
             logger.warning(f"[{symbol_raw}] taker volume: {e}")
             result["taker_buy_sell_ratio"] = "N/A"
 
-        # Top Trader Sentiment
+        # Top Trader Sentiment (misma normalización de orden y tipos)
         try:
             resp_acc = requests.get(
                 "https://fapi.binance.com/futures/data/topLongShortAccountRatio",
@@ -271,17 +436,23 @@ def fetch_crypto_data(symbol_pair: str = "BTC/USDT",
                 timeout=10,
             )
             if resp_acc.status_code == 200:
-                acc_data = resp_acc.json()
-                latest_acc = acc_data[0] if acc_data else {}
-                result["top_trader_long_short_account"] = latest_acc.get("longShortRatio")
-                result["top_trader_long_account_pct"] = latest_acc.get("longAccount")
-                result["top_trader_short_account_pct"] = latest_acc.get("shortAccount")
+                acc_data = _binance_rows_ascending(resp_acc.json())
+                latest_acc = acc_data[-1] if acc_data else {}
+                result["top_trader_long_short_account"] = _safe_float(
+                    latest_acc.get("longShortRatio"))
+                result["top_trader_long_account_pct"] = _safe_float(
+                    latest_acc.get("longAccount"))
+                result["top_trader_short_account_pct"] = _safe_float(
+                    latest_acc.get("shortAccount"))
             if resp_pos.status_code == 200:
-                pos_data = resp_pos.json()
-                latest_pos = pos_data[0] if pos_data else {}
-                result["top_trader_long_short_position"] = latest_pos.get("longShortRatio")
-                result["top_trader_long_position_pct"] = latest_pos.get("longAccount")
-                result["top_trader_short_position_pct"] = latest_pos.get("shortAccount")
+                pos_data = _binance_rows_ascending(resp_pos.json())
+                latest_pos = pos_data[-1] if pos_data else {}
+                result["top_trader_long_short_position"] = _safe_float(
+                    latest_pos.get("longShortRatio"))
+                result["top_trader_long_position_pct"] = _safe_float(
+                    latest_pos.get("longAccount"))
+                result["top_trader_short_position_pct"] = _safe_float(
+                    latest_pos.get("shortAccount"))
         except Exception as e:
             logger.warning(f"[{symbol_raw}] top trader sentiment: {e}")
             result["top_trader_long_short_account"] = "N/A"
@@ -291,8 +462,8 @@ def fetch_crypto_data(symbol_pair: str = "BTC/USDT",
         # Fallback no geobloqueado para recuperar precio + OHLCV (indicadores/bias).
         logger.warning(
             f"[{symbol_raw}] Binance no disponible ({e}); "
-            f"usando fallback data-api.binance.vision (spot)")
-        fb = _fetch_crypto_fallback(symbol_raw)
+            f"usando fallback perpetuo Bybit -> OKX")
+        fb = _fetch_crypto_fallback(symbol_raw, now_utc=now_utc)
         if "error" in fb:
             logger.error(
                 f"Error en datos crypto {symbol_raw}: fallback falló ({fb['error']})")
@@ -302,54 +473,221 @@ def fetch_crypto_data(symbol_pair: str = "BTC/USDT",
     return result
 
 
-def _fetch_crypto_fallback(symbol_raw: str) -> dict:
-    """
-    Fallback cuando Binance bloquea la IP (HTTP 451 en runners de datacenter).
-    Usa el mirror público de datos de Binance (data-api.binance.vision, solo
-    spot, sin geobloqueo). Recupera precio + OHLCV para que indicadores y bias
-    se calculen. Los datos de futuros (funding, OI, L/S) quedan como "N/A".
-    """
-    base = "https://data-api.binance.vision"
-    out: dict = {"_fallback_source": "data-api.binance.vision (spot)"}
+BYBIT_BASE = "https://api.bybit.com"
+BYBIT_OHLCV_INTERVALS = {
+    "15m": "15", "1h": "60", "4h": "240", "1d": "D", "1w": "W",
+}
+OKX_OHLCV_BARS = {
+    "15m": "15m", "1h": "1H", "4h": "4H", "1d": "1D", "1w": "1W",
+}
+
+
+def _set_ohlcv_from_rows(out: dict, tf: str, rows: list) -> None:
+    if not rows:
+        return
+    out[f"_ohlcv_{tf}_full"] = rows
+    out[f"candles_{tf}_last5"] = _ohlcv_last5(rows)
+
+
+def _fetch_bybit_perp(symbol_raw: str,
+                      now_utc: datetime | None = None) -> dict:
+    """Ticker + OHLCV + derivados desde Bybit linear perpetual (perp)."""
+    now = now_utc or datetime.now(timezone.utc)
+    out: dict = {
+        "_fallback_source": "bybit_linear",
+        "_ohlcv_source": "bybit_linear",
+        "_futures_source": "bybit",
+    }
     try:
-        t = requests.get(f"{base}/api/v3/ticker/24hr",
-                         params={"symbol": symbol_raw}, timeout=10)
-        if t.status_code != 200:
-            return {"error": f"fallback ticker HTTP {t.status_code}"}
-        td = t.json()
+        r = requests.get(
+            f"{BYBIT_BASE}/v5/market/tickers",
+            params={"category": "linear", "symbol": symbol_raw},
+            timeout=10,
+        )
+        if r.status_code != 200:
+            return {"error": f"bybit ticker HTTP {r.status_code}"}
+        payload = r.json() or {}
+        if str(payload.get("retCode", "0")) not in ("0", "None"):
+            return {"error": f"bybit ticker retCode {payload.get('retCode')}"}
+        rows = (payload.get("result") or {}).get("list") or []
+        if not rows:
+            return {"error": "bybit ticker sin datos"}
+        t = rows[0]
+        last = _safe_float(t.get("lastPrice"))
+        if last is None:
+            return {"error": "bybit ticker sin lastPrice"}
+        pct = _safe_float(t.get("price24hPcnt"))
         out.update({
-            "precio": float(td["lastPrice"]),
-            "high_24h": float(td["highPrice"]),
-            "low_24h": float(td["lowPrice"]),
-            "volumen_24h_usd": float(td["quoteVolume"]),
-            "cambio_24h_pct": float(td["priceChangePercent"]),
+            "precio": last,
+            "high_24h": _safe_float(t.get("highPrice24h")),
+            "low_24h": _safe_float(t.get("lowPrice24h")),
+            "volumen_24h_usd": _safe_float(t.get("turnover24h")),
+            "cambio_24h_pct": (pct * 100.0) if pct is not None else None,
+        })
+        if _safe_float(t.get("fundingRate")) is not None:
+            out["funding_rate"] = _safe_float(t.get("fundingRate"))
+        if t.get("nextFundingTime"):
+            out["next_funding_time"] = str(t.get("nextFundingTime"))
+        if _safe_float(t.get("openInterest")) is not None:
+            out["open_interest"] = _safe_float(t.get("openInterest"))
+        if _safe_float(t.get("openInterestValue")) is not None:
+            out["open_interest_value"] = _safe_float(t.get("openInterestValue"))
+
+        for tf, limit in OHLCV_SPEC:
+            try:
+                kr = requests.get(
+                    f"{BYBIT_BASE}/v5/market/kline",
+                    params={
+                        "category": "linear", "symbol": symbol_raw,
+                        "interval": BYBIT_OHLCV_INTERVALS[tf],
+                        "limit": min(limit, 1000),
+                    },
+                    timeout=10,
+                )
+                if kr.status_code != 200:
+                    continue
+                kdata = (kr.json() or {}).get("result") or {}
+                raw = kdata.get("list") or []  # newest-first
+                parsed = []
+                for c in raw:
+                    try:
+                        parsed.append([float(c[0]), float(c[1]), float(c[2]),
+                                       float(c[3]), float(c[4]), float(c[5])])
+                    except (TypeError, ValueError, IndexError):
+                        continue
+                closed = _filter_closed_ohlcv(parsed, tf, now)
+                _set_ohlcv_from_rows(out, tf, closed)
+            except Exception as e:
+                logger.warning(f"[{symbol_raw}] Bybit OHLCV {tf}: {e}")
+
+        # Long/short account ratio (opcional; si falla queda N/A).
+        try:
+            ar = requests.get(
+                f"{BYBIT_BASE}/v5/market/account-ratio",
+                params={"category": "linear", "symbol": symbol_raw,
+                        "period": "1h", "limit": 5},
+                timeout=10,
+            )
+            if ar.status_code == 200:
+                alist = (ar.json() or {}).get("result") or []
+                alist = sorted(
+                    [x for x in alist if isinstance(x, dict)],
+                    key=lambda x: _safe_float(x.get("timestamp"), 0.0) or 0.0)
+                if alist:
+                    latest = alist[-1]
+                    buy = _safe_float(latest.get("buyRatio"))
+                    sell = _safe_float(latest.get("sellRatio"))
+                    if buy is not None and sell:
+                        out["long_short_ratio"] = round(buy / sell, 4)
+                    out["long_account_pct"] = buy
+                    out["short_account_pct"] = sell
+                    trend = []
+                    for x in alist[-5:]:
+                        b = _safe_float(x.get("buyRatio"))
+                        s = _safe_float(x.get("sellRatio"))
+                        trend.append({
+                            "ratio": round(b / s, 4) if (b is not None and s) else None,
+                            "long_pct": b, "short_pct": s,
+                        })
+                    out["long_short_trend_5h"] = trend
+        except Exception as e:
+            logger.warning(f"[{symbol_raw}] Bybit L/S: {e}")
+
+        if not out.get("_ohlcv_1d_full"):
+            return {"error": "bybit sin velas 1d cerradas"}
+        out.setdefault("funding_rate", "N/A")
+        out.setdefault("open_interest", "N/A")
+        out.setdefault("long_short_ratio", "N/A")
+        out.setdefault("taker_buy_sell_ratio", "N/A")
+        return out
+    except Exception as e:
+        return {"error": f"bybit: {e}"}
+
+
+def _fetch_okx_perp(symbol_raw: str,
+                    now_utc: datetime | None = None) -> dict:
+    """Ticker + OHLCV + derivados desde OKX USDT Swap (perp)."""
+    now = now_utc or datetime.now(timezone.utc)
+    inst, _ = _okx_inst(symbol_raw)
+    out: dict = {
+        "_fallback_source": "okx_swap",
+        "_ohlcv_source": "okx_swap",
+        "_futures_source": "okx",
+    }
+    try:
+        r = requests.get(f"{OKX_BASE}/api/v5/market/ticker",
+                         params={"instId": inst}, timeout=10)
+        if r.status_code != 200:
+            return {"error": f"okx ticker HTTP {r.status_code}"}
+        data = (r.json() or {}).get("data") or []
+        if not data:
+            return {"error": "okx ticker sin datos"}
+        t = data[0]
+        last = _safe_float(t.get("last"))
+        if last is None:
+            return {"error": "okx ticker sin last"}
+        open24 = _safe_float(t.get("open24h"))
+        vol_ccy = _safe_float(t.get("volCcy24h"))
+        out.update({
+            "precio": last,
+            "high_24h": _safe_float(t.get("high24h")),
+            "low_24h": _safe_float(t.get("low24h")),
+            "volumen_24h_usd": (vol_ccy * last) if vol_ccy is not None else None,
+            "cambio_24h_pct": (
+                ((last - open24) / open24 * 100.0)
+                if (open24 and open24 > 0) else None
+            ),
         })
 
-        for tf, full_key, last5_key in (
-            ("4h", "_ohlcv_4h_full", "candles_4h_last5"),
-            ("1d", "_ohlcv_1d_full", "candles_1d_last5"),
-        ):
-            k = requests.get(f"{base}/api/v3/klines",
-                             params={"symbol": symbol_raw, "interval": tf,
-                                     "limit": 200}, timeout=10)
-            if k.status_code != 200:
-                continue
-            # Mismo formato que ccxt OHLCV: [ts, open, high, low, close, volume]
-            ohlcv = [[c[0], float(c[1]), float(c[2]), float(c[3]),
-                      float(c[4]), float(c[5])] for c in k.json()]
-            out[full_key] = ohlcv
-            out[last5_key] = [
-                {"open": c[1], "high": c[2], "low": c[3],
-                 "close": c[4], "volume": c[5]}
-                for c in ohlcv[-5:]
-            ]
+        for tf, limit in OHLCV_SPEC:
+            try:
+                kr = requests.get(
+                    f"{OKX_BASE}/api/v5/market/candles",
+                    params={
+                        "instId": inst, "bar": OKX_OHLCV_BARS[tf],
+                        "limit": min(limit, 300),
+                    },
+                    timeout=10,
+                )
+                if kr.status_code != 200:
+                    continue
+                raw = (kr.json() or {}).get("data") or []  # newest-first
+                parsed = []
+                for c in raw:
+                    try:
+                        parsed.append([float(c[0]), float(c[1]), float(c[2]),
+                                       float(c[3]), float(c[4]), float(c[5])])
+                    except (TypeError, ValueError, IndexError):
+                        continue
+                closed = _filter_closed_ohlcv(parsed, tf, now)
+                _set_ohlcv_from_rows(out, tf, closed)
+            except Exception as e:
+                logger.warning(f"[{symbol_raw}] OKX OHLCV {tf}: {e}")
 
-        # Datos de futuros: Binance fapi esta geobloqueado -> usamos OKX.
         out.update(_fetch_okx_futures(symbol_raw))
         out.setdefault("taker_buy_sell_ratio", "N/A")
         return out
     except Exception as e:
-        return {"error": f"fallback: {e}"}
+        return {"error": f"okx: {e}"}
+
+
+def _fetch_crypto_fallback(symbol_raw: str,
+                           now_utc: datetime | None = None) -> dict:
+    """
+    Fallback cuando Binance bloquea la IP (HTTP 451 en runners de datacenter).
+    Usa perpetuos: Bybit linear perp primero, OKX USDT Swap después.
+    No mezcla velas spot con derivados.
+    """
+    errors = []
+    for label, fn in (("bybit", _fetch_bybit_perp), ("okx", _fetch_okx_perp)):
+        try:
+            res = fn(symbol_raw, now_utc=now_utc)
+        except Exception as e:
+            res = {"error": str(e)}
+        if isinstance(res, dict) and "error" not in res:
+            return res
+        errors.append(f"{label}: {res.get('error') if isinstance(res, dict) else res}")
+    return {"error": "fallback perp falló (" + "; ".join(errors) + ")"}
 
 
 # ═══════════════════════════════════════════════════════
@@ -579,8 +917,11 @@ def fetch_fear_greed_index() -> dict:
 @cached("yfinance_daily")
 def fetch_correlation_data() -> dict:
     """
-    Obtiene precios históricos de los 6 activos para calcular correlaciones.
-    Retorna los datos crudos; Claude calculará/estimará las correlaciones.
+    Correlaciones Pearson sobre retornos diarios alineados por fecha.
+
+    - Ventana: últimos 90 días calendario con fechas comunes entre activos.
+    - `n_eff`: número de retornos diarios alineados usados en la matriz.
+    - Sin `NaN -> 0`: pares sin varianza/datos devuelven `None`.
     """
     symbols = {
         "BTC": "BTC-USD",
@@ -590,66 +931,123 @@ def fetch_correlation_data() -> dict:
         "NDX": "^NDX",
         "OIL": "CL=F",
     }
-
+    end = datetime.now(timezone.utc).date()
+    cutoff = end - timedelta(days=CORR_LOOKBACK_DAYS)
     results = {}
+    series_map = {}
     for name, ticker in symbols.items():
         try:
-            data = yf.Ticker(ticker).history(period="35d", interval="1d")
-            if not data.empty:
-                closes = data["Close"].tail(30).tolist()
-                results[name] = {
-                    "closes_30d": [round(c, 2) for c in closes],
-                    "retornos_pct": [
-                        round(
-                            ((closes[i] - closes[i-1]) / closes[i-1]) * 100, 4)
-                        for i in range(1, len(closes))
-                    ]
-                }
-                # Truncar para reducir tamaño de prompt (evitar 413 / límites),
-                # conservando la ventana MÁS RECIENTE: los retornos ya se
-                # calcularon sobre los últimos 30 cierres, así que el final
-                # de la lista es lo actual.
+            data = yf.Ticker(ticker).history(period="6mo", interval="1d")
+            if data.empty:
+                results[name] = {"error": "sin datos"}
+                continue
+            closes = data["Close"].dropna()
+            if closes.empty:
+                results[name] = {"error": "sin cierres"}
+                continue
+            # Índice por fecha (sin hora/zona) para alinear entre mercados.
+            date_index = []
+            values = []
+            for idx, val in closes.items():
                 try:
-                    if len(results[name]["retornos_pct"]) > 15:
-                        results[name]["retornos_pct"] = results[name]["retornos_pct"][-15:]
-                    if len(results[name]["closes_30d"]) > 16:
-                        results[name]["closes_30d"] = results[name]["closes_30d"][-16:]
+                    d = idx.date() if hasattr(idx, "date") else pd.Timestamp(idx).date()
                 except Exception:
-                    pass
+                    continue
+                if d >= cutoff:
+                    date_index.append(d)
+                    values.append(float(val))
+            if not values:
+                results[name] = {"error": "sin datos en ventana 90d"}
+                continue
+            s = pd.Series(values, index=pd.Index(date_index, name="date"),
+                          dtype=float)
+            s = s[~s.index.duplicated(keep="last")].sort_index()
+            series_map[name] = s
         except Exception as e:
             logger.warning(f"Error en correlación de {name}: {e}")
             results[name] = {"error": str(e)}
 
-    # Matriz de correlación Pearson sobre retornos_pct (con NaN/len compatible)
-    try:
-        import numpy as np
-        labels = [k for k, v in results.items() if isinstance(v, dict) and v.get("retornos_pct")]
-        if len(labels) >= 2:
-            mats = []
+    meta = {
+        "window_days": CORR_LOOKBACK_DAYS,
+        "method": "pearson_pct_returns_aligned_by_date",
+        "n_eff": 0,
+        "n_by_asset": {k: int(len(v)) for k, v in series_map.items()},
+        "date_start": None,
+        "date_end": None,
+    }
+    if len(series_map) >= 2:
+        frame = pd.concat(series_map, axis=1, join="inner").sort_index()
+        # Retornos sobre fechas comunes; dropna elimina cualquier fila incompleta.
+        returns = frame.pct_change().replace([float("inf"), float("-inf")], pd.NA)
+        returns = returns.dropna(how="any")
+        n_eff = int(len(returns))
+        meta["n_eff"] = n_eff
+        if n_eff:
+            meta["date_start"] = str(returns.index[0])
+            meta["date_end"] = str(returns.index[-1])
+        labels = list(series_map.keys())
+        matrix = {}
+        if n_eff >= CORR_MIN_OBS:
             for lbl in labels:
-                r = results[lbl]["retornos_pct"]
-                mats.append(r)
-            minlen = min(len(x) for x in mats)
-            if minlen > 0:
-                A = np.array([x[:minlen] for x in mats], dtype=float)
-                A = np.nan_to_num(A, nan=0.0)
-                corr = np.corrcoef(A)
-                matrix = {}
-                for i, lbl in enumerate(labels):
-                    matrix[lbl] = {labels[j]: round(float(corr[i, j]), 3) for j in range(len(labels))}
-                results["_corr_matrix"] = matrix
-                return results
+                row = {}
+                for other in labels:
+                    if lbl == other:
+                        row[other] = 1.0
+                        continue
+                    try:
+                        if (returns[lbl].std() == 0
+                                or returns[other].std() == 0):
+                            row[other] = None
+                            continue
+                        c = returns[lbl].corr(returns[other])
+                        row[other] = (
+                            round(float(c), 3)
+                            if c is not None and math.isfinite(float(c))
+                            else None
+                        )
+                    except Exception:
+                        row[other] = None
+                matrix[lbl] = row
+        else:
+            for lbl in labels:
+                matrix[lbl] = {other: None for other in labels}
+            meta["error"] = (
+                f"n_eff insuficiente ({n_eff} < {CORR_MIN_OBS})")
+        results["_corr_matrix"] = matrix
+        results["_corr_meta"] = meta
+        # Series compactas alineadas para el prompt (últimas 15 observaciones).
+        tail_returns = returns.tail(15)
+        for lbl in labels:
+            closes_tail = frame[lbl].reindex(
+                [d for d in frame.index if d <= (tail_returns.index[-1]
+                                                if len(tail_returns) else frame.index[-1])]
+            ).tail(16)
+            results[lbl] = {
+                "closes_30d": [round(float(x), 2) for x in closes_tail.tolist()
+                               if pd.notna(x)],
+                "retornos_pct": [round(float(x) * 100.0, 4)
+                                 for x in tail_returns[lbl].tolist()],
+                "n_eff": n_eff,
+                "date_start": meta["date_start"],
+                "date_end": meta["date_end"],
+            }
+    else:
         results["_corr_matrix"] = {"error": "insuficientes series para matriz"}
-        return results
-    except Exception as e:
-        logger.warning(f"Error calculando matriz de correlación: {e}")
-        results["_corr_matrix"] = {"error": str(e)}
-        return results
+        results["_corr_meta"] = meta
+    return results
 
 
 # ═══════════════════════════════════════════════════════
 # COINMARKETCAP
 # ═══════════════════════════════════════════════════════
+
+def _round_or_none(value, digits: int = 2):
+    """Redondea si hay número válido; `None`/ausente queda `None` (nunca 0)."""
+    f = _safe_float(value)
+    if f is None:
+        return None
+    return round(f, digits) if digits else round(f)
+
 
 @cached("cmc_global")
 def fetch_cmc_data(api_key: str, slugs: list = None, convert: str = "USD") -> dict:
@@ -657,6 +1055,7 @@ def fetch_cmc_data(api_key: str, slugs: list = None, convert: str = "USD") -> di
     Obtiene datos enriquecidos de CoinMarketCap.
     Incluye: market cap, dominancia, supply, volumen global,
     métricas de mercado global y datos por cripto.
+    Campos ausentes quedan `None` (nunca se reemplazan por 0).
     """
     if not api_key:
         logger.warning("⚠ CMC_API_KEY no configurada — saltando CoinMarketCap")
@@ -678,19 +1077,22 @@ def fetch_cmc_data(api_key: str, slugs: list = None, convert: str = "USD") -> di
             timeout=15,
         )
         if resp.status_code == 200:
-            gdata = resp.json().get("data", {})
-            quote = gdata.get("quote", {}).get(convert, {})
+            gdata = resp.json().get("data", {}) or {}
+            quote = (gdata.get("quote") or {}).get(convert, {}) or {}
             results["global_metrics"] = {
-                "total_market_cap": round(quote.get("total_market_cap", 0), 0),
-                "total_volume_24h": round(quote.get("total_volume_24h", 0), 0),
-                "total_volume_24h_change": round(quote.get("total_volume_24h_yesterday_percentage_change", 0), 2),
-                "btc_dominance": round(gdata.get("btc_dominance", 0), 2),
-                "eth_dominance": round(gdata.get("eth_dominance", 0), 2),
-                "active_cryptos": gdata.get("active_cryptocurrencies", 0),
-                "defi_volume_24h": round(gdata.get("defi_volume_24h", 0), 0),
-                "defi_market_cap": round(gdata.get("defi_market_cap", 0), 0),
-                "stablecoin_volume_24h": round(gdata.get("stablecoin_volume_24h", 0), 0),
-                "derivatives_volume_24h": round(gdata.get("derivatives_volume_24h", 0), 0),
+                "total_market_cap": _round_or_none(quote.get("total_market_cap"), 0),
+                "total_volume_24h": _round_or_none(quote.get("total_volume_24h"), 0),
+                "total_volume_24h_change": _round_or_none(
+                    quote.get("total_volume_24h_yesterday_percentage_change"), 2),
+                "btc_dominance": _round_or_none(gdata.get("btc_dominance"), 2),
+                "eth_dominance": _round_or_none(gdata.get("eth_dominance"), 2),
+                "active_cryptos": _round_or_none(gdata.get("active_cryptocurrencies"), 0),
+                "defi_volume_24h": _round_or_none(gdata.get("defi_volume_24h"), 0),
+                "defi_market_cap": _round_or_none(gdata.get("defi_market_cap"), 0),
+                "stablecoin_volume_24h": _round_or_none(
+                    gdata.get("stablecoin_volume_24h"), 0),
+                "derivatives_volume_24h": _round_or_none(
+                    gdata.get("derivatives_volume_24h"), 0),
             }
             logger.info("  ✓ CMC métricas globales obtenidas")
         else:
@@ -712,27 +1114,31 @@ def fetch_cmc_data(api_key: str, slugs: list = None, convert: str = "USD") -> di
             timeout=15,
         )
         if resp.status_code == 200:
-            coins = resp.json().get("data", {})
+            coins = resp.json().get("data", {}) or {}
             results["coins"] = {}
             for coin_id, coin in coins.items():
-                q = coin.get("quote", {}).get(convert, {})
+                coin = coin or {}
+                q = (coin.get("quote") or {}).get(convert, {}) or {}
                 symbol = coin.get("symbol", "?")
                 results["coins"][symbol] = {
                     "nombre": coin.get("name"),
-                    "precio": round(q.get("price", 0), 2),
-                    "market_cap": round(q.get("market_cap", 0), 0),
-                    "market_cap_dominance": round(q.get("market_cap_dominance", 0), 2),
-                    "volumen_24h": round(q.get("volume_24h", 0), 0),
-                    "volume_change_24h": round(q.get("volume_change_24h", 0), 2),
-                    "cambio_1h_pct": round(q.get("percent_change_1h", 0), 2),
-                    "cambio_24h_pct": round(q.get("percent_change_24h", 0), 2),
-                    "cambio_7d_pct": round(q.get("percent_change_7d", 0), 2),
-                    "cambio_30d_pct": round(q.get("percent_change_30d", 0), 2),
+                    "precio": _round_or_none(q.get("price"), 2),
+                    "market_cap": _round_or_none(q.get("market_cap"), 0),
+                    "market_cap_dominance": _round_or_none(
+                        q.get("market_cap_dominance"), 2),
+                    "volumen_24h": _round_or_none(q.get("volume_24h"), 0),
+                    "volume_change_24h": _round_or_none(
+                        q.get("volume_change_24h"), 2),
+                    "cambio_1h_pct": _round_or_none(q.get("percent_change_1h"), 2),
+                    "cambio_24h_pct": _round_or_none(q.get("percent_change_24h"), 2),
+                    "cambio_7d_pct": _round_or_none(q.get("percent_change_7d"), 2),
+                    "cambio_30d_pct": _round_or_none(q.get("percent_change_30d"), 2),
                     "circulating_supply": coin.get("circulating_supply"),
                     "total_supply": coin.get("total_supply"),
                     "max_supply": coin.get("max_supply"),
                     "cmc_rank": coin.get("cmc_rank"),
-                    "fully_diluted_market_cap": round(q.get("fully_diluted_market_cap", 0), 0),
+                    "fully_diluted_market_cap": _round_or_none(
+                        q.get("fully_diluted_market_cap"), 0),
                 }
             logger.info(
                 f"  ✓ CMC datos de {len(results['coins'])} criptos obtenidos")
@@ -742,19 +1148,6 @@ def fetch_cmc_data(api_key: str, slugs: list = None, convert: str = "USD") -> di
     except Exception as e:
         logger.warning(f"  CMC quotes excepción: {e}")
         results["coins"] = {"error": str(e)}
-
-    # ── 3) Fear & Greed Index (CMC versión) ──
-    try:
-        resp = requests.get(
-            f"{base_url}/v1/global-metrics/quotes/latest",
-            headers=headers,
-            params={"convert": convert},
-            timeout=15,
-        )
-        # CMC no tiene endpoint directo de F&G en basic plan,
-        # pero extraemos el dato de sentimiento si está disponible
-    except Exception:
-        pass  # Se usa el de alternative.me como fallback
 
     return results
 
@@ -829,7 +1222,8 @@ def fetch_macro_calendar(api_key: str = "", country: str = "US") -> dict:
         }
 
     try:
-        today = datetime.now().strftime("%Y-%m-%d")
+        now_ny = datetime.now(ZoneInfo("America/New_York"))
+        today = now_ny.strftime("%Y-%m-%d")
         url = "https://financialmodelingprep.com/api/v3/economic_calendar"
         resp = requests.get(
             url,
@@ -855,6 +1249,7 @@ def fetch_macro_calendar(api_key: str = "", country: str = "US") -> dict:
 
         return {
             "fecha": today,
+            "timezone": "America/New_York",
             "events_today_high_impact": high_impact[:10],
             "total_high_impact": len(high_impact),
         }
@@ -870,7 +1265,7 @@ def fetch_macro_calendar(api_key: str = "", country: str = "US") -> dict:
 def _compute_all_indicators_and_bias(consolidated: dict) -> dict:
     """
     Post-procesado tras los fetches: calcula indicadores técnicos
-    y bias scores para crypto y tradicionales.
+    multi-TF (solo velas cerradas) y bias scores para crypto y tradicionales.
     """
     try:
         from modules.indicators import compute_indicators
@@ -881,6 +1276,12 @@ def _compute_all_indicators_and_bias(consolidated: dict) -> dict:
 
     fng = consolidated.get("fear_greed_index", {})
     funding_regime = consolidated.get("funding_regime", {})
+    timeframes = ("1w", "1d", "4h", "1h", "15m")
+    try:
+        from modules.data_quality import detect_crypto_gaps
+    except Exception:
+        detect_crypto_gaps = None
+    qc_gaps: dict[str, list] = {}
 
     # ── CRYPTO ──
     indicators_crypto = {}
@@ -888,11 +1289,21 @@ def _compute_all_indicators_and_bias(consolidated: dict) -> dict:
     for symbol_raw, sym_data in consolidated.get("crypto_derivatives", {}).items():
         if not isinstance(sym_data, dict) or "error" in sym_data:
             continue
-        ohlcv_1d = sym_data.get("_ohlcv_1d_full")
-        ohlcv_4h = sym_data.get("_ohlcv_4h_full")
-        if ohlcv_1d:
-            ind_1d = compute_indicators(ohlcv_1d, label=f"{symbol_raw}_1d")
-            indicators_crypto[f"{symbol_raw}_1d"] = ind_1d
+        ind_1d = None
+        for tf in timeframes:
+            ohlcv = sym_data.get(f"_ohlcv_{tf}_full")
+            if ohlcv:
+                if detect_crypto_gaps is not None:
+                    gaps = detect_crypto_gaps(ohlcv, tf)
+                    if gaps:
+                        qc_gaps.setdefault(symbol_raw, []).extend(gaps)
+                ind = compute_indicators(
+                    ohlcv, label=f"{symbol_raw}_{tf}",
+                    timeframe=tf, market="crypto")
+                indicators_crypto[f"{symbol_raw}_{tf}"] = ind
+                if tf == "1d":
+                    ind_1d = ind
+        if ind_1d is not None:
             ls_ratio = sym_data.get("long_short_ratio")
             bias = compute_bias(
                 ind_1d,
@@ -902,17 +1313,13 @@ def _compute_all_indicators_and_bias(consolidated: dict) -> dict:
                 is_crypto=True,
             )
             bias_crypto[symbol_raw] = bias
-        if ohlcv_4h:
-            ind_4h = compute_indicators(ohlcv_4h, label=f"{symbol_raw}_4h")
-            indicators_crypto[f"{symbol_raw}_4h"] = ind_4h
 
         # Limpiar OHLCV crudo del output final (muy verbose)
-        sym_data.pop("_ohlcv_1d_full", None)
-        sym_data.pop("_ohlcv_4h_full", None)
+        for tf in timeframes:
+            sym_data.pop(f"_ohlcv_{tf}_full", None)
 
     # ── TRADICIONALES (yfinance) ──
-    # Reutiliza la serie diaria 2y que ya bajó fetch_yfinance_data
-    # (guardada como _hist_daily_full) — evita re-descargar lo mismo.
+    # Reutiliza las series que ya bajó fetch_yfinance_data.
     indicators_trad = {}
     bias_trad = {}
     trad_markets = consolidated.get("traditional_markets", {})
@@ -922,24 +1329,50 @@ def _compute_all_indicators_and_bias(consolidated: dict) -> dict:
         for name, ticker in YFINANCE_SYMBOLS.items():
             sym = trad_markets.get(name)
             sym = sym if isinstance(sym, dict) else {}
-            hist = sym.pop("_hist_daily_full", None)
-            # Valida DataFrame (el fallback JSON del cache degrada a str)
-            if not hasattr(hist, "empty") or not hasattr(hist, "columns"):
-                hist = None
+            hist_daily = sym.pop("_hist_daily_full", None)
+            hist_weekly = sym.pop("_hist_weekly_full", None)
+            hist_1h = sym.pop("_hist_1h_full", None)
+            hist_15m = sym.pop("_hist_15m_full", None)
+
+            def _valid_df(d):
+                return (hasattr(d, "empty") and hasattr(d, "columns")
+                        and not d.empty)
+
+            if not _valid_df(hist_daily):
+                hist_daily = None
+                try:
+                    hist_daily = yf.Ticker(ticker).history(
+                        period="5y", interval="1d")
+                except Exception:
+                    hist_daily = None
+            if not _valid_df(hist_daily) or len(hist_daily) < 30:
+                continue
             try:
-                if hist is None:
-                    hist = yf.Ticker(ticker).history(period="2y", interval="1d")
-                if hist.empty or len(hist) < 30:
-                    continue
-                ind = compute_indicators(hist, label=name)
-                indicators_trad[name] = ind
-                bias = compute_bias(
-                    ind, funding_regime=None, ls_ratio=None,
-                    # Fear & Greed es de crypto: no debe sesgar XAUUSD/SP500;
-                    # para tradicionales el componente sentiment se excluye.
-                    fng=None, is_crypto=False,
+                frames = (
+                    ("1d", hist_daily),
+                    ("1w", hist_weekly),
+                    ("1h", hist_1h),
+                    ("15m", hist_15m),
                 )
-                bias_trad[name] = bias
+                ind_1d = None
+                for tf, df_tf in frames:
+                    if not _valid_df(df_tf) or len(df_tf) < 30:
+                        continue
+                    key = name if tf == "1d" else f"{name}__{tf}"
+                    label = name if tf == "1d" else f"{name}_{tf}"
+                    ind = compute_indicators(
+                        df_tf, label=label, timeframe=tf,
+                        market="traditional")
+                    indicators_trad[key] = ind
+                    if tf == "1d":
+                        ind_1d = ind
+                if ind_1d is not None:
+                    bias = compute_bias(
+                        ind_1d, funding_regime=None, ls_ratio=None,
+                        # Fear & Greed es de crypto: no aplica a tradicionales.
+                        fng=None, is_crypto=False,
+                    )
+                    bias_trad[name] = bias
             except Exception as e:
                 logger.warning(f"Indicadores {name}: {e}")
     except Exception as e:
@@ -953,6 +1386,14 @@ def _compute_all_indicators_and_bias(consolidated: dict) -> dict:
         "crypto": bias_crypto,
         "traditional": bias_trad,
     }
+    consolidated["_qc_gaps"] = qc_gaps
+    try:
+        from modules.data_quality import assess_data_quality
+        consolidated["data_quality"] = assess_data_quality(consolidated)
+    except Exception as e:
+        logger.warning(f"QC determinista falló: {e}")
+    finally:
+        consolidated.pop("_qc_gaps", None)
     return consolidated
 
 
@@ -987,7 +1428,7 @@ def collect_all_data() -> dict:
     except ImportError:
         FRED_API_KEY = ""
 
-    start_ts = datetime.now()
+    start_ts = datetime.now(timezone.utc)
 
     tasks = {
         "traditional_markets": (fetch_yfinance_data, (YFINANCE_SYMBOLS,), {}),
@@ -1021,12 +1462,13 @@ def collect_all_data() -> dict:
                 logger.error(f"  ✗ {key}: {e}")
                 results[key] = {"error": str(e)}
 
-    elapsed = (datetime.now() - start_ts).total_seconds()
+    elapsed = (datetime.now(timezone.utc) - start_ts).total_seconds()
     logger.info(f"═══ Recolección completada en {elapsed:.1f}s ═══")
 
-    timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    timestamp = start_ts.strftime("%Y-%m-%dT%H:%M:%SZ")
     consolidated = {
         "timestamp": timestamp,
+        "timezone": "UTC",
         "traditional_markets": results.get("traditional_markets", {}),
         "crypto_derivatives": results.get("crypto_derivatives", {}),
         "coinmarketcap": results.get("coinmarketcap", {}),
@@ -1043,9 +1485,9 @@ def collect_all_data() -> dict:
 
     # ── Indicadores + Bias Scores (post-procesado) ──
     logger.info("→ Computando indicadores técnicos y bias scores...")
-    t0 = datetime.now()
+    t0 = datetime.now(timezone.utc)
     consolidated = _compute_all_indicators_and_bias(consolidated)
-    logger.info(f"  ✓ Indicadores/bias listos ({(datetime.now()-t0).total_seconds():.1f}s)")
+    logger.info(f"  ✓ Indicadores/bias listos ({(datetime.now(timezone.utc)-t0).total_seconds():.1f}s)")
 
     # ── Macro overlays: VIX term + sector rotation ──
     consolidated = _compute_macro_overlays(consolidated)
