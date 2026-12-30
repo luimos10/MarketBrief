@@ -72,15 +72,46 @@ def test_ventana_incompleta_no_puntua():
     r = evaluate_asset_call("SP500", call, 100.0, bars, complete=False)
     assert r["hit"] is None
     assert r["reason"] == "ventana incompleta"
+    assert r["outcome"] == "pending"
+    assert r["r_realized"] is None
 
 
 def test_fill_sin_tocar_niveles():
+    # LONG entry=100 stop=95 (risk=5), cierre de ventana=102, costo SP500=0.05%
+    # cost_r = (100 * 0.05 / 100) / 5 = 0.01
+    # raw_r = (102 - 100) / 5 = 0.40 -> r_realized = 0.40 - 0.01 = 0.39
     call = _long_call()
     bars = [_bar(100, 101, 99.5), _bar(102, 103, 99.8)]
     r = evaluate_asset_call("SP500", call, 100.0, bars, complete=True)
     assert r["outcome"] == "none"
-    assert r["r_realized"] is None
+    assert r["exit_reason"] == "horizon_close"
+    assert r["level_hit"] is None
+    assert r["r_realized"] == 0.39
     assert r["hit"] is True
+
+
+def test_fill_sin_niveles_cierra_a_mercado_en_short():
+    # SHORT entry=100 stop=105 (risk=5), cierre de ventana=97, costo SP500=0.05%
+    # cost_r = 0.01; raw_r = (100 - 97) / 5 = 0.60 -> r_realized = 0.59
+    call = {"decision": "SHORT", "entry": 100.0, "stop": 105.0,
+            "tp1": 90.0, "tp2": 85.0, "bias": -40}
+    bars = [_bar(99, 101, 98.0), _bar(97, 99, 96.0)]
+    r = evaluate_asset_call("SP500", call, 100.0, bars, complete=True)
+    assert r["outcome"] == "none"
+    assert r["exit_reason"] == "horizon_close"
+    assert r["r_realized"] == 0.59
+
+
+def test_cierre_horizonte_puede_ser_negativo_sin_tocar_stop():
+    # LONG entry=100 stop=95 (risk=5), cierre=98: raw_r = -2/5 = -0.40
+    # cost_r = 0.01 -> r_realized = -0.41 (no es -1: el stop no se tocó)
+    call = _long_call()
+    bars = [_bar(100, 101, 99.5), _bar(98, 99, 97.5)]
+    r = evaluate_asset_call("SP500", call, 100.0, bars, complete=True)
+    assert r["outcome"] == "none"
+    assert r["exit_reason"] == "horizon_close"
+    assert r["level_hit"] is None
+    assert r["r_realized"] == -0.41
 
 
 def test_yields_en_puntos_porcentuales_y_anomalia():

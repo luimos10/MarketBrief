@@ -269,7 +269,7 @@ Tiempo total típico: **10-15s en cold cache, <1s en warm cache.**
 MarketBrief/
 ├── brief.py                       # Orquestador principal (CLI entry)
 ├── config.py                      # Variables, símbolos, paths, timezone
-├── evaluate_calls.py              # CLI del evaluador v3 (decisión + niveles + R)
+├── evaluate_calls.py              # CLI del evaluador (decisión + niveles + R; EVAL_VERSION=4)
 ├── prompt_template.txt            # Template legacy v1 (A/B)
 ├── prompt_template_v2.txt         # Template legacy v2 (A/B, deprecado)
 ├── Prompt Maestro — Daily Market Intelligence & Trading Opportunities.md  # Default v2.0
@@ -536,7 +536,7 @@ Cada brief genera una entrada en `output/calls.jsonl` con:
 - `synthetic` (si el JSON fue sintetizado por el fallback)
 - `evaluated` (lo marca el evaluador; `false` hasta entonces)
 
-### Evaluador v3 (`evaluate_calls.py` + `modules/evaluator.py`)
+### Evaluador v4 (`evaluate_calls.py` + `modules/evaluator.py`; `EVAL_VERSION = 4`)
 
 Mide la **decisión operativa** (`LONG`/`SHORT`) al cierre de un horizonte fijo
 (`call_ts + horizon`), no el movimiento "alguna vez después". El sesgo
@@ -549,6 +549,11 @@ Mide la **decisión operativa** (`LONG`/`SHORT`) al cierre de un horizonte fijo
   TP: si ambos se tocan, gana el stop (criterio conservador). El primer TP
   alcanzado cierra la posición (sin runner; hoy TP1). Ver
   [`docs/FORMULAS.md`](docs/FORMULAS.md) §6.
+- **Cierre a horizonte (v4, vigente desde 2026-12-30):** si la posición se
+  llenó y no tocó stop ni TP, al completarse la ventana se cierra a mercado al
+  `close` de la última vela: `outcome="none"`, `exit_reason="horizon_close"`,
+  LONG `(exit-entry)/risk - cost_r`, SHORT `(entry-exit)/risk - cost_r`. Entra
+  al R medio. Con ventana incompleta queda `pending` sin R.
 - Costos por activo (spread/slippage) restados del R: `r_realized`.
 - Yields (`US10Y`/`US02Y`) se miden en puntos porcentuales, no en % relativo,
   y usan velas diarias (`2YY=F` para el 2Y).
@@ -556,10 +561,11 @@ Mide la **decisión operativa** (`LONG`/`SHORT`) al cierre de un horizonte fijo
   `^IRX` con `2YY=F`) se marca como `movimiento anómalo` y no se puntúa.
 - Calibración sólo con `probability` declarada (Brier); `confidence` no se usa.
 - **Versiones separadas (`eval_version`):** `perf.json` y el feedback al prompt
-  usan solo la versión actual del evaluador (`EVAL_VERSION`); los históricos v2
-  y v3 conviven en `eval_results.jsonl` y `calls.jsonl` sin pisarse (el merge y
-  el write-back usan la versión como parte de la clave). `perf.json` incluye
-  además `aggregated.by_eval_version` con el desglose separado de cada versión.
+  usan solo la versión actual del evaluador (`EVAL_VERSION`); los históricos de
+  versiones anteriores conviven en `eval_results.jsonl` y `calls.jsonl` sin
+  pisarse (el merge y el write-back usan la versión como parte de la clave).
+  `perf.json` incluye además `aggregated.by_eval_version` con el desglose
+  separado de cada versión.
 - Salidas: reporte en consola, `output/perf.json`, `output/eval_results.jsonl`
   y, con `--write`, el write-back a `calls.jsonl`.
 
@@ -624,9 +630,13 @@ POR ACTIVO / POR PROMPT VERSION / POR SESIÓN / POR EVAL VERSION
   retirar `no_fill` del hit rate está pendiente en Fase 1.
 - Conservador: si stop y TP tocan la misma vela, gana el stop (se comprueba
   primero).
-- `r_realized` = R:R al primer TP alcanzado (sin runner) − `cost_r`. Las
-  posiciones llenadas que no tocan stop ni TP (`outcome="none"`) hoy no tienen
-  `r_realized` y quedan fuera del R medio (pendiente Fase 1).
+- `r_realized` = R:R al primer TP alcanzado (sin runner) − `cost_r`.
+- **Cierre a mercado al horizonte (v4):** las posiciones llenadas que no tocan
+  stop ni TP (`outcome="none"`, `exit_reason="horizon_close"`) se cierran con
+  el `close` de la última vela de la ventana y `r_realized` = R flotante
+  (`(exit-entry)/risk` o `(entry-exit)/risk`) − `cost_r`. Cuentan en el R medio;
+  antes de `EVAL_VERSION=4` quedaban fuera. En ventana incompleta quedan
+  `pending` sin R.
 - Activos con historia: BTC/ETH/SOL/XRP (Binance) + SP500/NASDAQ/GOLD/OIL/DXY/
   VIX/SILVER (yfinance 1h), BRENT/DOW (yfinance 1h) y US10Y/US02Y (yfinance
   diario). Para activos sin historia configurada sólo se evalúa dirección.
@@ -909,6 +919,7 @@ Remove-Item -Recurse -Force .\.cache
 | Hecho | Fase 9 (P1): loop de aprendizaje — features por call, buckets (probability/confidence/quality/risk-ATR/sesgo), ejecución por activo en dashboard, feedback medido al prompt, `call_id`/`session` en el logbook |
 | Hecho | Fase 10 (P2 parcial): HTML del brief escapa markup crudo de la IA (anti-XSS + `</script>` en payloads), correlación sobre retornos diarios recientes truncados a 15 (sin alineación por fecha ni ventana 90d; ver `docs/FORMULAS.md`), reuso del historial diario 2y de yfinance (sin doble descarga), volumen diario parcial marcado (`vela_diaria_parcial` + ratio aparte), bias engine con pesos adaptativos por ADX y sin dilución por datos ausentes (F&G solo crypto) |
 | Hecho | Fase 11: fallback multi-proveedor OpenRouter/Groq (OpenAI-compatible, `nvidia/nemotron-3-ultra-550b-a55b:free` / `llama-3.3-70b-versatile` / `meta-models/muse-spark-open`, retry y conmutación 403/404) |
+| Hecho | Fase 12 (medición): separación estricta por `eval_version` (`perf.json`, feedback, merge/write-back, `--compare` solo lectura) y evaluador v4 (cierre a mercado al horizonte de operaciones llenadas que no tocan stop ni TP) |
 | Pendiente | Alertas intradía (re-runs cada 30 min con bias score delta > threshold) |
 | Pendiente | Análisis de cohortes por modelo IA (hit rate por proveedor/modelo en el dashboard) |
 
