@@ -1256,7 +1256,15 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             kpis += kpi('Hit rate decisión', rate === null ? 'n/a' : rate.toFixed(1) + '%',
                         (ov.hit || 0) + ' hit / ' + (ov.miss || 0) + ' miss / ' + (ov.skip || 0) + ' skip');
         }}
-        kpis += kpi('R medio', rmean, 'n=' + (ex.n_r || 0) + ' trades cerrados');
+        var rSub = 'n=' + (ex.n_r || 0) + ' trades cerrados';
+        var barExec = ex.by_bar_interval || {{}};
+        var barParts = [];
+        Object.keys(barExec).forEach(function(bk) {{
+            var bs = barExec[bk] || {{}};
+            if (bs.n_r) barParts.push(bk + ': ' + bs.r_mean + 'R (n=' + bs.n_r + ')');
+        }});
+        if (barParts.length) rSub += ' · por TF: ' + barParts.join(' · ');
+        kpis += kpi('R medio', rmean, rSub);
         kpis += kpi('Ejecución', 'TP1 ' + (ex.tp1 || 0) + ' · Stop ' + (ex.stop || 0),
                     'no-fill ' + (ex.no_fill || 0) + ' · sin tocar ' + (ex.none || 0));
         if (ov.calibration) {{

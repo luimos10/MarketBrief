@@ -269,7 +269,7 @@ Tiempo total típico: **10-15s en cold cache, <1s en warm cache.**
 MarketBrief/
 ├── brief.py                       # Orquestador principal (CLI entry)
 ├── config.py                      # Variables, símbolos, paths, timezone
-├── evaluate_calls.py              # CLI del evaluador (decisión + niveles + R; EVAL_VERSION=7)
+├── evaluate_calls.py              # CLI del evaluador (decisión + niveles + R; EVAL_VERSION=8)
 ├── prompt_template.txt            # Template legacy v1 (A/B)
 ├── prompt_template_v2.txt         # Template legacy v2 (A/B, deprecado)
 ├── Prompt Maestro — Daily Market Intelligence & Trading Opportunities.md  # Default v2.0
@@ -536,7 +536,7 @@ Cada brief genera una entrada en `output/calls.jsonl` con:
 - `synthetic` (si el JSON fue sintetizado por el fallback)
 - `evaluated` (lo marca el evaluador; `false` hasta entonces)
 
-### Evaluador v7 (`evaluate_calls.py` + `modules/evaluator.py`; `EVAL_VERSION = 7`)
+### Evaluador v8 (`evaluate_calls.py` + `modules/evaluator.py`; `EVAL_VERSION = 8`)
 
 Mide la **decisión operativa** (`LONG`/`SHORT`) al cierre de un horizonte fijo
 (`call_ts + horizon`), no el movimiento "alguna vez después". El sesgo
@@ -600,6 +600,13 @@ Mide la **decisión operativa** (`LONG`/`SHORT`) al cierre de un horizonte fijo
   fill solo se evalúa el stop; TP1 no se evalúa en esa vela porque su toque pudo
   ser anterior a la entrada. TP1 solo cierra en velas posteriores al fill. TP2
   es informativo (`rr_calc_tp2`) y no cierra ni cuenta como `outcome`.
+- **Resolución intravela 15m (v8, vigente desde 2026-12-30):** para cada activo
+  se piden velas de `15m` y `1h` (o solo `1d` para yields) y se elige por call
+  la primera resolución con cobertura suficiente (`15m` preferida; si no cubre,
+  cae a `1h`; yfinance 15m solo alcanza ~60 días). Cada fila guarda
+  `bar_interval`. El R y la ejecución se reportan desglosados por resolución en
+  `execution.by_bar_interval` (consola y sub-línea del panel HTML); no se mezcla
+  R de 15m y 1h sin ese desglose.
 - **Cierre a horizonte (v4, vigente desde 2026-12-30):** si la posición se
   llenó y no tocó stop ni TP, al completarse la ventana se cierra a mercado al
   `close` de la última vela: `outcome="none"`, `exit_reason="horizon_close"`,
@@ -662,6 +669,9 @@ RESULTADO ACUMULADO (decisión operativa al cierre del horizonte)
   Sesgo (informativo): hit= 10 miss= 32 skip=  2  →  23.8%
   Ejecución: tp1=1 stop=2 no_fill=10 pending=0 none=3
   R medio: -0.511 (n=3, suma=-1.53)
+  Ejecución por bar_interval (no mezclar R entre resoluciones):
+    15m: tp1=1 stop=0 ... · R medio=1.0 (n=1)
+    1h: tp1=0 stop=2 ... · R medio=-1.0 (n=2)
 
 POR ACTIVO / POR PROMPT VERSION / POR SESIÓN / POR EVAL VERSION
   ...
@@ -701,8 +711,9 @@ POR ACTIVO / POR PROMPT VERSION / POR SESIÓN / POR EVAL VERSION
   `pending` sin R.
 - Activos con historia: BTC/ETH/SOL/XRP (Binance Futures perp → Bybit linear
   perp → OKX USDT Swap → yfinance spot marcado) + SP500/NASDAQ/GOLD/OIL/DXY/
-  VIX/SILVER (yfinance 1h), BRENT/DOW (yfinance 1h) y US10Y/US02Y (yfinance
-  diario). Para activos sin historia configurada sólo se evalúa dirección.
+  VIX/SILVER (yfinance 15m/1h), BRENT/DOW (yfinance 15m/1h) y US10Y/US02Y
+  (yfinance diario). Para activos sin historia configurada sólo se evalúa
+  dirección. La resolución usada por fila queda en `bar_interval`.
 
 ### Calibración
 
@@ -987,6 +998,7 @@ Remove-Item -Recurse -Force .\.cache
 | Hecho | Fase 14 (medición): IC Wilson 95 % y aviso `n<30` en métricas direccionales; líneas base (siempre LONG, dirección previa, azar analítico) y panel HTML actualizado con n, intervalo y baselines (`stats_version=1`) |
 | Hecho | Fase 15 (datos/medición): evaluador v6 — ventana exacta sin look-ahead, cobertura mínima cripto, historia de perpetuos Binance→Bybit→OKX→yfinance spot marcada y provenance por fila (`history_source`, `instrument_type`, `basis_warning`; snapshot con `instruments`/`sources`) |
 | Hecho | Fase 16 (medición): evaluador v7 — orden intravela conservador (stop primero; sin TP1 en la vela de fill) y TP2 solo informativo fuera de la contabilidad |
+| Hecho | Fase 17 (medición): evaluador v8 — resolución intravela 15m con fallback 1h/1d, `bar_interval` por fila y ejecución/R desglosados por resolución (`execution.by_bar_interval`) |
 | Pendiente | Alertas intradía (re-runs cada 30 min con bias score delta > threshold) |
 | Pendiente | Análisis de cohortes por modelo IA (hit rate por proveedor/modelo en el dashboard) |
 
@@ -1004,10 +1016,12 @@ Remove-Item -Recurse -Force .\.cache
   soportados por el SDK; si el SDK no expone `ThinkingConfig`, se continúa sin él.
 - La validación de niveles del evaluador requiere historia: BTC/ETH/SOL/XRP
   (Binance Futures perp → Bybit linear perp → OKX USDT Swap → yfinance spot) y
-  SP500/NASDAQ/GOLD/OIL/DXY/VIX/SILVER/BRENT/DOW (yfinance 1h); US10Y/US02Y
+  SP500/NASDAQ/GOLD/OIL/DXY/VIX/SILVER/BRENT/DOW (yfinance 15m/1h); US10Y/US02Y
   usan velas diarias (`2YY=F`). La cobertura mínima de 85 % solo se exige a
   cripto 24/7; en tradicionales los huecos por sesión/festivo no se penalizan
-  (pendiente calendario). Si historia y snapshot mezclan spot/perp se marca
+  (pendiente calendario). yfinance limita 15m/5m a ~60 días: llamadas más
+  antiguas usan `1h` (queda en `bar_interval`, y el R se desglosa por
+  resolución). Si historia y snapshot mezclan spot/perp se marca
   `basis_warning` y se excluye el R de niveles. yfinance puede limitar el
   intradía en rangos muy antiguos (`--horizon` acota la ventana).
 - La calibración del dashboard usa la `probability` declarada por el LLM; si el

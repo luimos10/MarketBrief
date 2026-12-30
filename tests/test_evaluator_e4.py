@@ -156,13 +156,16 @@ def test_fetch_history_prioridad_fuentes_y_metadatos(monkeypatch):
     bar = {"ts": start, "close_ts": start + timedelta(hours=1),
            "high": 101.0, "low": 99.0, "close": 100.0}
 
-    def fake_binance(asset, s, e):
+    def fake_binance(asset, s, e, interval="1h"):
         calls.append("binance")
         raise RuntimeError("451")
 
     monkeypatch.setattr(ev, "_binance_futures_klines", fake_binance)
-    monkeypatch.setattr(ev, "_bybit_klines", lambda a, s, e: (calls.append("bybit"), [bar])[1])
-    monkeypatch.setattr(ev, "_okx_swap_klines", lambda a, s, e: [bar])
+    monkeypatch.setattr(
+        ev, "_bybit_klines",
+        lambda a, s, e, interval="1h": (calls.append("bybit"), [bar])[1])
+    monkeypatch.setattr(
+        ev, "_okx_swap_klines", lambda a, s, e, interval="1h": [bar])
     monkeypatch.setattr(ev, "_yf_klines", lambda *a, **k: [bar])
 
     rows, meta = fetch_history("BTC", start, end, return_meta=True)
@@ -172,16 +175,20 @@ def test_fetch_history_prioridad_fuentes_y_metadatos(monkeypatch):
 
     # Si Binance responde, no se llama a Bybit.
     calls.clear()
-    monkeypatch.setattr(ev, "_binance_futures_klines",
-                        lambda a, s, e: (calls.append("binance"), [bar])[1])
+    monkeypatch.setattr(
+        ev, "_binance_futures_klines",
+        lambda a, s, e, interval="1h": (calls.append("binance"), [bar])[1])
     rows, meta = fetch_history("BTC", start, end, return_meta=True)
     assert meta == {"source": "binance_futures", "instrument_type": "perp"}
     assert calls == ["binance"]
 
     # Si todos los perpetuos fallan/vacían, cae a yfinance spot marcado.
-    monkeypatch.setattr(ev, "_binance_futures_klines", lambda a, s, e: [])
-    monkeypatch.setattr(ev, "_bybit_klines", lambda a, s, e: [])
-    monkeypatch.setattr(ev, "_okx_swap_klines", lambda a, s, e: [])
+    monkeypatch.setattr(
+        ev, "_binance_futures_klines", lambda a, s, e, interval="1h": [])
+    monkeypatch.setattr(
+        ev, "_bybit_klines", lambda a, s, e, interval="1h": [])
+    monkeypatch.setattr(
+        ev, "_okx_swap_klines", lambda a, s, e, interval="1h": [])
     rows, meta = fetch_history("BTC", start, end, return_meta=True)
     assert rows == [bar]
     assert meta == {"source": "yfinance_spot", "instrument_type": "spot"}

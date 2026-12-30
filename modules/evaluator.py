@@ -42,7 +42,9 @@ logger = logging.getLogger("MarketBrief")
 # marcada con history_source/instrument_type y basis_warning.
 # v7 (2026-12-30): orden intravela conservador (stop primero; en la vela de
 # fill no se evalúa TP; TP2 informativo y fuera de la contabilidad).
-EVAL_VERSION = 7
+# v8 (2026-12-30): resolución intravela 15m con fallback a 1h/1d; cada fila
+# guarda bar_interval y el R se desglosa por resolución (by_bar_interval).
+EVAL_VERSION = 8
 
 # Estadística agregada (Wilson 95 %, muestra mínima y líneas base). No cambia
 # las fórmulas por fila, por eso no sube EVAL_VERSION.
@@ -175,12 +177,12 @@ def _yf_instrument_type(asset: str, cfg: dict) -> str:
 
 
 def _binance_futures_klines(asset: str, start: datetime,
-                            end: datetime) -> list[dict]:
+                            end: datetime, interval: str = "1h") -> list[dict]:
     """Klines de Binance USDⓈ-M Futures (perp) con paginación."""
     pair = BINANCE_HISTORY_PAIRS[asset]
     start_ms = int(start.timestamp() * 1000)
     end_ms = int(end.timestamp() * 1000)
-    delta = _interval_delta("1h")
+    delta = _interval_delta(interval)
     rows = []
     cursor = start_ms
 
@@ -189,7 +191,7 @@ def _binance_futures_klines(asset: str, start: datetime,
             f"{BINANCE_FUTURES_BASE}/fapi/v1/klines",
             params={
                 "symbol": pair,
-                "interval": "1h",
+                "interval": interval,
                 "startTime": cursor,
                 "endTime": end_ms,
                 "limit": 1000,
@@ -221,12 +223,13 @@ def _binance_futures_klines(asset: str, start: datetime,
     return rows
 
 
-def _bybit_klines(asset: str, start: datetime, end: datetime) -> list[dict]:
+def _bybit_klines(asset: str, start: datetime, end: datetime,
+                  interval: str = "1h") -> list[dict]:
     """Klines de Bybit linear perpetual (USDT) con paginación."""
     symbol = BINANCE_HISTORY_PAIRS[asset]
     start_ms = int(start.timestamp() * 1000)
     end_ms = int(end.timestamp() * 1000)
-    delta = _interval_delta("1h")
+    delta = _interval_delta(interval)
     rows_by_ts = {}
     cursor = start_ms
 
@@ -236,7 +239,7 @@ def _bybit_klines(asset: str, start: datetime, end: datetime) -> list[dict]:
             params={
                 "category": "linear",
                 "symbol": symbol,
-                "interval": _bybit_interval("1h"),
+                "interval": _bybit_interval(interval),
                 "start": cursor,
                 "end": end_ms,
                 "limit": 1000,
@@ -270,12 +273,13 @@ def _bybit_klines(asset: str, start: datetime, end: datetime) -> list[dict]:
     return rows
 
 
-def _okx_swap_klines(asset: str, start: datetime, end: datetime) -> list[dict]:
+def _okx_swap_klines(asset: str, start: datetime, end: datetime,
+                     interval: str = "1h") -> list[dict]:
     """Klines de OKX USDT Swap via history-candles (paginado hacia atrás)."""
     inst = _okx_swap_inst(asset)
     start_ms = int(start.timestamp() * 1000)
     end_ms = int(end.timestamp() * 1000)
-    delta = _interval_delta("1h")
+    delta = _interval_delta(interval)
     rows_by_ts = {}
     cursor = end_ms
 
@@ -284,7 +288,7 @@ def _okx_swap_klines(asset: str, start: datetime, end: datetime) -> list[dict]:
             f"{OKX_BASE}/api/v5/market/history-candles",
             params={
                 "instId": inst,
-                "bar": _okx_bar("1h"),
+                "bar": _okx_bar(interval),
                 "after": cursor,
                 "limit": 100,
             },
@@ -360,9 +364,10 @@ def _yf_klines(ticker: str, start: datetime, end: datetime,
 
 
 def fetch_history(asset: str, start: datetime, end: datetime,
-                  *, return_meta: bool = False):
+                  *, interval: str | None = None, return_meta: bool = False):
     """Devuelve velas (ts, close_ts, high, low, close) entre start y end.
 
+    `interval` por defecto es el de `ASSET_EVAL_CONFIG` (`1h`, o `1d` yields).
     Prioridad cripto: Binance Futures (perp) → Bybit linear perp → OKX USDT
     Swap → yfinance spot (último recurso, se marca `instrument_type="spot"`).
     Tradicionales: yfinance (fuente `yfinance`, instrumento según ticker).
@@ -370,7 +375,7 @@ def fetch_history(asset: str, start: datetime, end: datetime,
     """
     asset = asset.upper().strip()
     cfg = _asset_cfg(asset)
-    interval = cfg.get("interval", "1h")
+    interval = interval or cfg.get("interval", "1h")
 
     def _result(rows, source, instrument):
         if return_meta:
@@ -380,11 +385,11 @@ def fetch_history(asset: str, start: datetime, end: datetime,
     if asset in BINANCE_HISTORY_PAIRS:
         for source, instrument, fetcher in (
             ("binance_futures", "perp",
-             lambda: _binance_futures_klines(asset, start, end)),
+             lambda: _binance_futures_klines(asset, start, end, interval)),
             ("bybit_linear", "perp",
-             lambda: _bybit_klines(asset, start, end)),
+             lambda: _bybit_klines(asset, start, end, interval)),
             ("okx_swap", "perp",
-             lambda: _okx_swap_klines(asset, start, end)),
+             lambda: _okx_swap_klines(asset, start, end, interval)),
         ):
             try:
                 rows = fetcher()
@@ -429,10 +434,12 @@ def _bar_close_ts(bar: dict, delta: timedelta) -> datetime | None:
 
 def _select_window_bars(hist: list[dict] | None, window_start: datetime,
                         window_end: datetime, cfg: dict,
-                        is_crypto: bool) -> tuple[list[dict], float, bool]:
+                        is_crypto: bool,
+                        interval: str | None = None
+                        ) -> tuple[list[dict], float, bool]:
     """Selecciona velas completamente cerradas dentro de la ventana exacta.
 
-    - TF intradía (1h): solo velas con `ts >= window_start` y
+    - TF intradía (1h/15m): solo velas con `ts >= window_start` y
       `close_ts <= window_end` (excluye barras parciales al inicio y al final).
     - TF diario (1d): velas cuyo cierre cae dentro de (window_start, window_end]
       y abren antes de window_end (limitación del TF diario para yields).
@@ -440,7 +447,7 @@ def _select_window_bars(hist: list[dict] | None, window_start: datetime,
       para tradicionales basta al menos una vela cerrada (los cierres por
       sesión/festivo no se penalizan; ver docs/FORMULAS.md).
     """
-    delta = _interval_delta(cfg.get("interval", "1h"))
+    delta = _interval_delta(interval or cfg.get("interval", "1h"))
     window_seconds = (window_end - window_start).total_seconds()
     window_bars: list[dict] = []
     for bar in hist or []:
@@ -475,6 +482,35 @@ def _select_window_bars(hist: list[dict] | None, window_start: datetime,
     else:
         coverage_ok = bool(window_bars)
     return window_bars, round(coverage, 3), coverage_ok
+
+
+def _choose_window_history(candidates: dict, window_start: datetime,
+                           window_end: datetime, cfg: dict,
+                           is_crypto: bool) -> tuple[list[dict], float, bool, dict, str]:
+    """Elige la mejor resolución disponible para la ventana de un call.
+
+    `candidates` está en orden de preferencia: `{interval: (hist, meta)}`.
+    Devuelve `(bars, coverage, coverage_ok, meta, interval)`. Si ninguna
+    resolución alcanza `coverage_ok`, devuelve la de mayor cobertura para
+    reportar el motivo.
+    """
+    best = None
+    for interval, value in (candidates or {}).items():
+        if isinstance(value, (tuple, list)) and len(value) == 2:
+            hist, meta = value
+        else:
+            hist, meta = value, {}
+        bars, coverage, coverage_ok = _select_window_bars(
+            hist, window_start, window_end, cfg, is_crypto,
+            interval=interval)
+        candidate = (bars, coverage, coverage_ok, meta or {}, interval)
+        if coverage_ok:
+            return candidate
+        if best is None or coverage > best[1]:
+            best = candidate
+    if best is not None:
+        return best
+    return [], 0.0, False, {}, cfg.get("interval", "1h")
 
 
 def _basis_warning(history_instrument: str | None,
@@ -840,7 +876,8 @@ def evaluate_asset_call(asset: str, call: dict, snapshot_price: float | None,
 
 def evaluate_call(entry: dict, histories: dict, horizon_hours: int = 24,
                   latest_prices: dict = None,
-                  histories_meta: dict | None = None) -> list[dict]:
+                  histories_meta: dict | None = None,
+                  histories_by_interval: dict | None = None) -> list[dict]:
     """Evalúa todas las entradas de activos de un call del logbook."""
     structured = normalize_structured(entry.get("structured"))
     assets = (structured or {}).get("assets") or {}
@@ -848,6 +885,7 @@ def evaluate_call(entry: dict, histories: dict, horizon_hours: int = 24,
     snap_prices = snap.get("prices", {})
     instruments_snap = snap.get("instruments") or {}
     histories_meta = histories_meta or {}
+    histories_by_interval = histories_by_interval or {}
     ts = entry.get("timestamp", "")
     call_id = entry.get("call_id")
 
@@ -889,24 +927,34 @@ def evaluate_call(entry: dict, histories: dict, horizon_hours: int = 24,
         hist = histories.get(alias_upper)
         cfg = _asset_cfg(alias)
         is_crypto = alias_upper in BINANCE_HISTORY_PAIRS
-        window_bars, coverage, coverage_ok = _select_window_bars(
-            hist, window_start, window_end, cfg, is_crypto)
+        candidates = histories_by_interval.get(alias_upper)
+        if candidates:
+            window_bars, coverage, coverage_ok, meta, bar_interval = (
+                _choose_window_history(
+                    candidates, window_start, window_end, cfg, is_crypto)
+            )
+        else:
+            bar_interval = cfg.get("interval", "1h")
+            window_bars, coverage, coverage_ok = _select_window_bars(
+                hist, window_start, window_end, cfg, is_crypto,
+                interval=bar_interval)
+            meta = histories_meta.get(alias_upper) or {}
         complete = complete_clock and coverage_ok
 
         r = evaluate_asset_call(
             alias_upper, call, sp, window_bars,
             complete=complete, horizon_hours=horizon_hours,
         )
-        if complete_clock and hist and not coverage_ok:
+        if complete_clock and (hist or candidates) and not coverage_ok:
             if is_crypto:
                 r["reason"] = (
                     "cobertura insuficiente en la ventana "
-                    f"({coverage:.2f} < {MIN_COVERAGE_RATIO})"
+                    f"({coverage:.2f} < {MIN_COVERAGE_RATIO}, {bar_interval})"
                 )
             else:
                 r["reason"] = "sin velas cerradas en la ventana"
+        r["bar_interval"] = bar_interval
 
-        meta = histories_meta.get(alias_upper) or {}
         history_instrument = meta.get("instrument_type")
         snapshot_instrument = (
             instruments_snap.get(alias)
@@ -1247,6 +1295,10 @@ def _aggregate_perf_rows(results: list[dict], by_version: bool = True) -> dict:
     asset_r = defaultdict(list)
     execution = {"tp1": 0, "stop": 0,
                  "no_fill": 0, "pending": 0, "none": 0}
+    bar_exec = defaultdict(
+        lambda: {"tp1": 0, "stop": 0,
+                 "no_fill": 0, "pending": 0, "none": 0})
+    bar_r = defaultdict(list)
     r_values = []
     probs = []
     brier_terms = []
@@ -1288,15 +1340,20 @@ def _aggregate_perf_rows(results: list[dict], by_version: bool = True) -> dict:
             r.get("f_risk_atr"))], r.get("hit"))
         _add(by_bias[_bucket_bias(r.get("f_bias_score"))], r.get("hit"))
 
+        bar_interval = r.get("bar_interval") or "unknown"
         outcome = r.get("outcome")
         if outcome:
             execution[outcome] = execution.get(outcome, 0) + 1
             asset_exec[asset][outcome] = asset_exec[asset].get(outcome, 0) + 1
+            bar_exec[bar_interval][outcome] = (
+                bar_exec[bar_interval].get(outcome, 0) + 1
+            )
 
         r_realized = _to_float(r.get("r_realized"))
         if r_realized is not None:
             r_values.append(r_realized)
             asset_r[asset].append(r_realized)
+            bar_r[bar_interval].append(r_realized)
 
         p = _normalize_probability(r.get("probability_declared"))
         if p is not None and r.get("hit") is not None:
@@ -1336,6 +1393,16 @@ def _aggregate_perf_rows(results: list[dict], by_version: bool = True) -> dict:
         round(sum(r_values) / len(r_values), 3) if r_values else None
     )
     execution["n_r"] = len(r_values)
+
+    by_bar = {}
+    for bar_interval, counts in sorted(bar_exec.items()):
+        rs = bar_r.get(bar_interval) or []
+        entry = dict(counts)
+        entry["r_sum"] = round(sum(rs), 2) if rs else None
+        entry["r_mean"] = round(sum(rs) / len(rs), 3) if rs else None
+        entry["n_r"] = len(rs)
+        by_bar[bar_interval] = entry
+    execution["by_bar_interval"] = by_bar
 
     def _buckets(source):
         return {k: {**v, "hit_rate": _rate(v)} for k, v in source.items()}
