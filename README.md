@@ -231,10 +231,12 @@ Tiempo total típico: **10-15s en cold cache, <1s en warm cache.**
    - Lo guarda como `output/brief_YYYY-MM-DD_<sesión>.json` (sidecar, una
      sesión por corrida: `tokio`, `londres` o `ny`).
    - **Motor determinista** (`modules/decision_engine.py`): recalcula `rr` y
-     `ev_r` desde entry/stop/tp1/tp2, `aggregate` desde los activos tier P,
-     normaliza `decision` y marca `levels_valid=false` si los niveles son
-     incoherentes. Las correcciones quedan en
-     `structured._decision_engine.corrections`.
+     `ev_r` desde entry/stop/tp1/tp2 (usa `rr_tp1`, coherente con cierre en
+     TP1; no resta costos), `aggregate` desde los activos tier P, normaliza
+     `decision` y marca `levels_valid=false` si los niveles son incoherentes.
+     `ev_r` se marca `ev_r_calibrated=false` mientras no haya calibración
+     empírica de `probability`; la UI lo muestra como `EV (no calibrado)`. Las
+     correcciones quedan en `structured._decision_engine.corrections`.
    - Agrega una línea a `output/calls.jsonl` con: timestamp, ai_label,
      prompt_version, structured, snapshot (precios + bias scores al momento),
      `synthetic` y `evaluated=false`.

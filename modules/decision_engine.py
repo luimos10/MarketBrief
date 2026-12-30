@@ -110,6 +110,7 @@ def _fix_levels(d: dict, direction: str, label: str,
         d["levels_valid"] = False
         d["rr"] = None
         d["ev_r"] = None
+        d["ev_r_calibrated"] = False
         return
 
     d["levels_valid"] = True
@@ -140,6 +141,8 @@ def _fix_levels(d: dict, direction: str, label: str,
         d["probability"] = None
     p = None if pct is None else pct / 100.0
     d["ev_r"] = _ev_r(p, d["rr"])
+    # EV teórico (p*rr-(1-p)); sin calibración empírica de probability todavía.
+    d["ev_r_calibrated"] = False
 
 
 def _aggregate(assets: dict, corrections: list[str],

@@ -170,3 +170,4 @@ def test_save_html_incluye_panel_direccional_wilson_y_baselines(tmp_path):
     assert "win_ci95" in html
     assert "Líneas base vs sistema" in html
     assert "muestra insuficiente" in html
+    assert "EV (no calibrado)" in html
