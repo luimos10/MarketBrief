@@ -1021,7 +1021,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             if (d.condition) levelsHTML += '<div class="level-row"><span>Condición</span><span class="level-val">' + esc(d.condition) + '</span></div>';
             if (d.rr) levelsHTML += '<div class="level-row"><span>R:R</span><span class="level-val">' + d.rr + '</span></div>';
             if (d.probability) levelsHTML += '<div class="level-row"><span>Prob.</span><span class="level-val">' + d.probability + '%</span></div>';
-            if (d.ev_r) levelsHTML += '<div class="level-row"><span>EV</span><span class="level-val">' + d.ev_r + 'R</span></div>';
+            if (d.ev_r) levelsHTML += '<div class="level-row"><span>EV (no calibrado)</span><span class="level-val">' + d.ev_r + 'R</span></div>';
 
             // Chips de métricas (R:R / EV / calidad)
             var chips = '';
@@ -1029,7 +1029,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             if (d.ev_r !== null && d.ev_r !== undefined && d.ev_r !== '') {{
                 var evNum = Number(d.ev_r);
                 if (isFinite(evNum)) {{
-                    chips += '<span class="asset-chip" style="color:' + (evNum >= 0 ? COLOR_BULL : COLOR_BEAR) + '">EV ' + fmtSigned(evNum) + 'R</span>';
+                    chips += '<span class="asset-chip" style="color:' + (evNum >= 0 ? COLOR_BULL : COLOR_BEAR) + '">EV (no calibrado) ' + fmtSigned(evNum) + 'R</span>';
                 }}
             }}
             if (score !== null && isFinite(score)) chips += '<span class="asset-chip">Score ' + score + '/100</span>';

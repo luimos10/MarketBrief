@@ -48,6 +48,7 @@ def test_recalcula_rr_ev_y_normaliza():
     sp = out["assets"]["SP500"]
     assert sp["rr"] == 1.12
     assert sp["ev_r"] == 0.27
+    assert sp["ev_r_calibrated"] is False
     assert sp["levels_valid"] is True
 
     assert out["assets"]["GOLD"]["decision"] == "SHORT"
