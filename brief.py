@@ -339,6 +339,12 @@ def main():
         logger.info(f"  JSON sidecar: {sidecar}")
         snapshot = market_snapshot or build_market_snapshot(market_data)
         features = build_feature_snapshot(market_data, structured)
+        try:
+            from modules.shadow_signal import build_shadow_signal
+            shadow_signal = build_shadow_signal(market_data)
+        except Exception as e:
+            logger.warning(f"  [shadow_signal] Falló: {e}")
+            shadow_signal = None
         calls_path = append_call(
             config.OUTPUT_DIR,
             structured,
@@ -351,6 +357,7 @@ def main():
             },
             synthetic=is_synthetic,
             features=features,
+            shadow_signal=shadow_signal,
             now_utc=run_utc,
         )
         flag = " (synthetic)" if is_synthetic else ""

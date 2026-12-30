@@ -137,6 +137,8 @@ Entrada: `_ohlcv_to_df(ohlcv)` convierte lista ccxt/dicts/DataFrame a columnas `
 | Bias LLM vs motor (D8) | `decision_engine.py` `_separate_bias_fields`; `bias_engine.py` `bias_label` | Conserva `bias` (LLM) y copia `llm_bias`; agrega `engine_bias_score` desde snapshot (clave alias o interna). Bandas únicas `BIAS_BANDS`: >=60 Muy alcista, >=25 Alcista, >-25 Neutral, >-60 Bajista, <=-60 Muy bajista (dashboard y motor) | −100..+100 | snapshot | sin bias del motor → `engine_bias_score=None` |
 | QC determinista pre-LLM (D4) | `modules/data_quality.py` `assess_data_quality`; `decision_engine.py` | Revisa timestamp (`MAX_COLLECTION_AGE_MINUTES=240`), precio >0, RSI 0–100, ATR% 0–100, salto 24h (`crypto>35 %`, `traditional>20 %`), huecos crypto en 24h, indicadores requeridos por TF y fuente (`spot` en perp = crítico). `global_no_trade=True` si falta un activo crítico (`BTC`); assets con `missing_critical` se marcan `data_available=False` y `NO TRADE`. El reporte va al prompt y a `structured.data_quality` | estados ok/warning/critical | sin QC no bloquea (pero `collect_all_data` siempre lo calcula) | — |
 
+**Señal multi-TF en sombra (S1, solo observación):** `modules/shadow_signal.py` (`SHADOW_SIGNAL_VERSION = "1.0"`). Se calcula en `brief.py` al construir la entrada del logbook y se persiste como campo aditivo `shadow_signal` en `calls.jsonl`; no se inyecta al prompt ni modifica `decision_engine`, evaluador, entregables ni dashboard. Inputs: `market_data["indicators"]["crypto"]` con claves `BTCUSDT_4h`, `BTCUSDT_1h`, `BTCUSDT_15m` (velas cerradas). Por TF: `raw = clamp(0.6 * _trend_score + 0.4 * _momentum_score, -1, 1)`; `score = raw * 0.5` si `adx14 < 15` (si falta ADX no atenúa); `score = clamp(score, -1, 1)`. Agregado: `composite = round(0.50*score_4h + 0.30*score_1h + 0.20*score_15m, 4)`; `direction = LONG` si `composite >= 0.20`, `SHORT` si `<= -0.20`, si no `NEUTRAL`; `aligned = true` solo si los tres scores tienen el mismo signo estricto (`>0` o `<0`). Si un TF falta, está vacío o contiene `"error"`: `status="incomplete"`, `direction=composite=aligned=None` y el detalle del TF guarda `available=false` + `reason`. Un fallo al calcular la señal se loguea y se omite el campo sin abortar el brief. No cambia `PROMPT_VERSION`, `EVAL_VERSION`, `BIAS_VERSION` ni `DECISION_ENGINE_VERSION`.
+
 ---
 
 ## 6. Evaluador (`modules/evaluator.py`, `evaluate_calls.py`)
@@ -186,6 +188,7 @@ Entrada: `_ohlcv_to_df(ohlcv)` convierte lista ccxt/dicts/DataFrame a columnas `
 | Versión de indicadores | `indicators.INDICATORS_VERSION = 2.0` | Sí (`indicator_version`, `versions.indicators`) |
 | Versión de bias / fórmula de score | `bias_engine.BIAS_VERSION = 1.1` (`bias_detail` aditivo desde V2c; fórmula del score sin cambios) | Sí (`bias_version`, `versions.bias_engine`) |
 | Versión de motor de decisión / `ev_r` | `decision_engine.DECISION_ENGINE_VERSION = 1.2` (V2a) | Sí (`decision_engine_version`, `versions.decision_engine`) |
+| Versión de señal multi-TF en sombra (S1) | `shadow_signal.SHADOW_SIGNAL_VERSION = 1.0` | Sí por fila (campo aditivo `shadow_signal.version`) |
 | Versión de estructura SMC (futura) | — | **No** |
 
 **Regla operativa derivada (para futuros PRs):** todo cambio de fórmula debe subir su versión, persistirla en `calls.jsonl` (campo aditivo) y presentar métricas separadas por versión; no se mezclan métricas de versiones distintas (regla 5 del plan de mejoras).
@@ -203,6 +206,7 @@ Entrada: `_ohlcv_to_df(ohlcv)` convierte lista ccxt/dicts/DataFrame a columnas `
 - `modules/evaluator.py` + `evaluate_calls.py` — hit rate, fill, R, calibración.
 - `modules/performance_feedback.py` — feedback al prompt.
 - `modules/logbook.py` — normalización y persistencia (`calls.jsonl` append-only; única reescritura: write-back del evaluador).
+- `modules/shadow_signal.py` — señal multi-TF 4H/1H/15m en modo sombra (solo observación).
 - `docs/analisis-marketbrief-2026-06-04.md` — documento histórico; varias afirmaciones quedaron desactualizadas (ver Backlog Fase 0).
 
 ---
