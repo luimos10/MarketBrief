@@ -372,20 +372,36 @@ def format_data_context(data: dict) -> str:
             yc = fred.get("yield_curve", {})
             lq = fred.get("liquidity", {})
             if yc.get("spread_10y_2y") is not None:
+                spread_date = yc.get("spread_date")
+                spread_date_txt = f" ({spread_date})" if spread_date else ""
                 sections.append(
-                    f"  Spread 10Y-2Y: {yc['spread_10y_2y']:+.2f}  "
+                    f"  Spread 10Y-2Y{spread_date_txt}: "
+                    f"{yc['spread_10y_2y']:+.2f} pp  "
                     f"(US10Y={yc.get('us10y')} / US2Y={yc.get('us2y')})")
                 sections.append(
                     f"  Curva invertida: {yc.get('inverted')}  "
-                    f"(días consecutivos en inversión: {yc.get('days_inverted_recent', 0)})")
+                    f"(observaciones diarias consecutivas en inversión: "
+                    f"{yc.get('days_inverted_recent', 0)})")
             if lq.get("rrp_balance_billions") is not None:
+                rrp_date = lq.get("rrp_date")
+                rrp_date_txt = f" ({rrp_date})" if rrp_date else ""
+                rrp_delta = lq.get("rrp_delta_7d_billions")
+                rrp_delta_txt = (
+                    f"  (Δ 7d: {rrp_delta:+.1f}B)" if rrp_delta is not None else ""
+                )
                 sections.append(
-                    f"  RRP balance: ${lq['rrp_balance_billions']:.0f}B  "
-                    f"(Δ 7d: {lq.get('rrp_delta_7d_billions')})")
+                    f"  RRP balance{rrp_date_txt}: "
+                    f"${lq['rrp_balance_billions']:.1f}B{rrp_delta_txt}")
             if lq.get("tga_balance_billions") is not None:
+                tga_date = lq.get("tga_date")
+                tga_date_txt = f" ({tga_date})" if tga_date else ""
+                tga_delta = lq.get("tga_delta_7d_billions")
+                tga_delta_txt = (
+                    f"  (Δ 7d: {tga_delta:+.1f}B)" if tga_delta is not None else ""
+                )
                 sections.append(
-                    f"  TGA balance: ${lq['tga_balance_billions']:.0f}B  "
-                    f"(Δ 7d: {lq.get('tga_delta_7d_billions')})")
+                    f"  TGA balance (prom. semanal){tga_date_txt}: "
+                    f"${lq['tga_balance_billions']:.1f}B{tga_delta_txt}")
             if lq.get("fed_funds_rate") is not None:
                 sections.append(f"  Fed Funds rate: {lq['fed_funds_rate']:.2f}%")
             for line in fred.get("interpretation", []):
