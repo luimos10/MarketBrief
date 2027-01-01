@@ -2,18 +2,18 @@
   "schema_version": 10,
   "stats_version": 2,
   "eval_version": 10,
-  "row_count": 3613,
+  "row_count": 3628,
   "available_eval_versions": {
-    "10": 3613,
+    "10": 3628,
     "2": 756,
     "3": 3538
   },
-  "generated_at": "2026-12-31T23:35:06Z",
+  "generated_at": "2027-01-01T07:35:43Z",
   "aggregated": {
     "overall": {
-      "hit": 245,
-      "miss": 579,
-      "skip": 2789,
+      "hit": 237,
+      "miss": 576,
+      "skip": 2815,
       "calibration": {
         "probability": 47.4,
         "actual": 40.4,
@@ -22,273 +22,273 @@
         "n_hits": 19,
         "n_misses": 28
       },
-      "hit_rate": 29.7
+      "hit_rate": 29.2
     },
     "bias": {
-      "hit": 1014,
-      "miss": 2249,
-      "skip": 350,
-      "hit_rate": 31.1
+      "hit": 995,
+      "miss": 2248,
+      "skip": 385,
+      "hit_rate": 30.7
     },
     "direction_all": {
-      "win": 245,
-      "loss": 244,
-      "flat": 335,
-      "n": 824,
-      "win_rate": 29.7,
-      "loss_rate": 29.6,
-      "flat_rate": 40.7,
-      "win_rate_non_flat": 50.1,
+      "win": 237,
+      "loss": 243,
+      "flat": 333,
+      "n": 813,
+      "win_rate": 29.2,
+      "loss_rate": 29.9,
+      "flat_rate": 41.0,
+      "win_rate_non_flat": 49.4,
       "win_ci95": [
-        26.7,
-        32.9
+        26.1,
+        32.4
       ],
       "sample_insufficient": false,
       "baselines": {
         "always_long": {
-          "win": 253,
-          "loss": 236,
-          "flat": 335,
-          "n": 824,
-          "win_rate": 30.7,
-          "loss_rate": 28.6,
-          "flat_rate": 40.7,
-          "win_rate_non_flat": 51.7,
+          "win": 245,
+          "loss": 235,
+          "flat": 333,
+          "n": 813,
+          "win_rate": 30.1,
+          "loss_rate": 28.9,
+          "flat_rate": 41.0,
+          "win_rate_non_flat": 51.0,
           "win_ci95": [
-            27.7,
-            33.9
+            27.1,
+            33.4
           ],
           "sample_insufficient": false
         },
         "previous_direction": {
-          "win": 240,
-          "loss": 245,
-          "flat": 328,
-          "n": 813,
+          "win": 233,
+          "loss": 243,
+          "flat": 326,
+          "n": 802,
+          "win_rate": 29.1,
+          "loss_rate": 30.3,
+          "flat_rate": 40.6,
+          "win_rate_non_flat": 48.9,
+          "win_ci95": [
+            26.0,
+            32.3
+          ],
+          "sample_insufficient": false
+        },
+        "random": {
+          "win": 240.0,
+          "loss": 240.0,
+          "flat": 333,
+          "n": 813.0,
           "win_rate": 29.5,
-          "loss_rate": 30.1,
-          "flat_rate": 40.3,
-          "win_rate_non_flat": 49.5,
+          "loss_rate": 29.5,
+          "flat_rate": 41.0,
+          "win_rate_non_flat": 50.0,
           "win_ci95": [
             26.5,
             32.7
           ],
           "sample_insufficient": false
-        },
-        "random": {
-          "win": 244.5,
-          "loss": 244.5,
-          "flat": 335,
-          "n": 824.0,
-          "win_rate": 29.7,
-          "loss_rate": 29.7,
-          "flat_rate": 40.7,
-          "win_rate_non_flat": 50.0,
-          "win_ci95": [
-            26.7,
-            32.9
-          ],
-          "sample_insufficient": false
         }
       },
       "non_overlap": {
-        "win": 104,
-        "loss": 104,
-        "flat": 145,
-        "n": 353,
-        "win_rate": 29.5,
-        "loss_rate": 29.5,
-        "flat_rate": 41.1,
-        "win_rate_non_flat": 50.0,
+        "win": 100,
+        "loss": 103,
+        "flat": 147,
+        "n": 350,
+        "win_rate": 28.6,
+        "loss_rate": 29.4,
+        "flat_rate": 42.0,
+        "win_rate_non_flat": 49.3,
         "win_ci95": [
-          24.9,
-          34.4
+          24.1,
+          33.5
         ],
         "sample_insufficient": false,
         "baselines": {
           "always_long": {
-            "win": 103,
-            "loss": 105,
-            "flat": 145,
-            "n": 353,
-            "win_rate": 29.2,
+            "win": 99,
+            "loss": 104,
+            "flat": 147,
+            "n": 350,
+            "win_rate": 28.3,
             "loss_rate": 29.7,
-            "flat_rate": 41.1,
-            "win_rate_non_flat": 49.5,
+            "flat_rate": 42.0,
+            "win_rate_non_flat": 48.8,
             "win_ci95": [
-              24.7,
-              34.1
+              23.8,
+              33.2
             ],
             "sample_insufficient": false
           },
           "previous_direction": {
-            "win": 96,
-            "loss": 108,
-            "flat": 138,
-            "n": 342,
-            "win_rate": 28.1,
-            "loss_rate": 31.6,
-            "flat_rate": 40.4,
-            "win_rate_non_flat": 47.1,
+            "win": 93,
+            "loss": 106,
+            "flat": 140,
+            "n": 339,
+            "win_rate": 27.4,
+            "loss_rate": 31.3,
+            "flat_rate": 41.3,
+            "win_rate_non_flat": 46.7,
             "win_ci95": [
-              23.6,
-              33.1
+              23.0,
+              32.4
             ],
             "sample_insufficient": false
           },
           "random": {
-            "win": 104.0,
-            "loss": 104.0,
-            "flat": 145,
-            "n": 353.0,
-            "win_rate": 29.5,
-            "loss_rate": 29.5,
-            "flat_rate": 41.1,
+            "win": 101.5,
+            "loss": 101.5,
+            "flat": 147,
+            "n": 350.0,
+            "win_rate": 29.0,
+            "loss_rate": 29.0,
+            "flat_rate": 42.0,
             "win_rate_non_flat": 50.0,
             "win_ci95": [
-              24.9,
-              34.4
+              24.5,
+              34.0
             ],
             "sample_insufficient": false
           }
         },
         "rule": "union_greedy_no_overlap_by_asset",
-        "n_calls": 824,
-        "n_eff": 353
+        "n_calls": 813,
+        "n_eff": 350
       }
     },
     "direction_filled": {
-      "win": 61,
-      "loss": 126,
-      "flat": 92,
-      "n": 279,
-      "win_rate": 21.9,
-      "loss_rate": 45.2,
-      "flat_rate": 33.0,
-      "win_rate_non_flat": 32.6,
+      "win": 58,
+      "loss": 124,
+      "flat": 93,
+      "n": 275,
+      "win_rate": 21.1,
+      "loss_rate": 45.1,
+      "flat_rate": 33.8,
+      "win_rate_non_flat": 31.9,
       "win_ci95": [
-        17.4,
-        27.1
+        16.7,
+        26.3
       ],
       "sample_insufficient": false,
       "baselines": {
         "always_long": {
-          "win": 42,
-          "loss": 145,
-          "flat": 92,
-          "n": 279,
-          "win_rate": 15.1,
+          "win": 39,
+          "loss": 143,
+          "flat": 93,
+          "n": 275,
+          "win_rate": 14.2,
           "loss_rate": 52.0,
-          "flat_rate": 33.0,
-          "win_rate_non_flat": 22.5,
+          "flat_rate": 33.8,
+          "win_rate_non_flat": 21.4,
           "win_ci95": [
-            11.3,
-            19.7
+            10.6,
+            18.8
           ],
           "sample_insufficient": false
         },
         "previous_direction": {
-          "win": 60,
-          "loss": 127,
-          "flat": 90,
-          "n": 277,
-          "win_rate": 21.7,
+          "win": 57,
+          "loss": 125,
+          "flat": 91,
+          "n": 273,
+          "win_rate": 20.9,
           "loss_rate": 45.8,
-          "flat_rate": 32.5,
-          "win_rate_non_flat": 32.1,
+          "flat_rate": 33.3,
+          "win_rate_non_flat": 31.3,
           "win_ci95": [
-            17.2,
-            26.9
+            16.5,
+            26.1
           ],
           "sample_insufficient": false
         },
         "random": {
-          "win": 93.5,
-          "loss": 93.5,
-          "flat": 92,
-          "n": 279.0,
-          "win_rate": 33.5,
-          "loss_rate": 33.5,
-          "flat_rate": 33.0,
+          "win": 91.0,
+          "loss": 91.0,
+          "flat": 93,
+          "n": 275.0,
+          "win_rate": 33.1,
+          "loss_rate": 33.1,
+          "flat_rate": 33.8,
           "win_rate_non_flat": 50.0,
           "win_ci95": [
-            28.2,
-            39.2
+            27.8,
+            38.9
           ],
           "sample_insufficient": false
         }
       },
       "non_overlap": {
-        "win": 32,
-        "loss": 68,
+        "win": 31,
+        "loss": 66,
         "flat": 60,
-        "n": 160,
-        "win_rate": 20.0,
-        "loss_rate": 42.5,
-        "flat_rate": 37.5,
+        "n": 157,
+        "win_rate": 19.7,
+        "loss_rate": 42.0,
+        "flat_rate": 38.2,
         "win_rate_non_flat": 32.0,
         "win_ci95": [
-          14.5,
-          26.9
+          14.3,
+          26.7
         ],
         "sample_insufficient": false,
         "baselines": {
           "always_long": {
-            "win": 19,
-            "loss": 81,
+            "win": 18,
+            "loss": 79,
             "flat": 60,
-            "n": 160,
-            "win_rate": 11.9,
-            "loss_rate": 50.6,
-            "flat_rate": 37.5,
-            "win_rate_non_flat": 19.0,
+            "n": 157,
+            "win_rate": 11.5,
+            "loss_rate": 50.3,
+            "flat_rate": 38.2,
+            "win_rate_non_flat": 18.6,
             "win_ci95": [
-              7.7,
-              17.8
+              7.4,
+              17.4
             ],
             "sample_insufficient": false
           },
           "previous_direction": {
-            "win": 31,
-            "loss": 69,
+            "win": 30,
+            "loss": 67,
             "flat": 58,
-            "n": 158,
-            "win_rate": 19.6,
-            "loss_rate": 43.7,
-            "flat_rate": 36.7,
-            "win_rate_non_flat": 31.0,
+            "n": 155,
+            "win_rate": 19.4,
+            "loss_rate": 43.2,
+            "flat_rate": 37.4,
+            "win_rate_non_flat": 30.9,
             "win_ci95": [
-              14.2,
-              26.5
+              13.9,
+              26.3
             ],
             "sample_insufficient": false
           },
           "random": {
-            "win": 50.0,
-            "loss": 50.0,
+            "win": 48.5,
+            "loss": 48.5,
             "flat": 60,
-            "n": 160.0,
-            "win_rate": 31.2,
-            "loss_rate": 31.2,
-            "flat_rate": 37.5,
+            "n": 157.0,
+            "win_rate": 30.9,
+            "loss_rate": 30.9,
+            "flat_rate": 38.2,
             "win_rate_non_flat": 50.0,
             "win_ci95": [
-              24.6,
-              38.8
+              24.2,
+              38.5
             ],
             "sample_insufficient": false
           }
         },
         "rule": "union_greedy_no_overlap_by_asset",
-        "n_calls": 279,
-        "n_eff": 160
+        "n_calls": 275,
+        "n_eff": 157
       }
     },
     "by_asset": {
       "BTC": {
         "hit": 29,
         "miss": 85,
-        "skip": 273,
+        "skip": 274,
         "hit_rate": 25.4,
         "execution": {
           "tp1": 0,
@@ -557,7 +557,7 @@
       "ETH": {
         "hit": 2,
         "miss": 13,
-        "skip": 93,
+        "skip": 94,
         "hit_rate": 13.3,
         "execution": {
           "tp1": 0,
@@ -802,7 +802,7 @@
       "GOLD": {
         "hit": 27,
         "miss": 79,
-        "skip": 281,
+        "skip": 282,
         "hit_rate": 25.5,
         "execution": {
           "tp1": 0,
@@ -810,7 +810,7 @@
           "no_fill": 59,
           "pending": 0,
           "none": 26,
-          "r_mean": -0.074,
+          "r_mean": -0.073,
           "n_r": 33
         },
         "direction_all": {
@@ -1069,413 +1069,413 @@
         }
       },
       "NASDAQ": {
-        "hit": 61,
+        "hit": 58,
         "miss": 122,
-        "skip": 204,
-        "hit_rate": 33.3,
+        "skip": 208,
+        "hit_rate": 32.2,
         "execution": {
           "tp1": 1,
-          "stop": 17,
-          "no_fill": 86,
+          "stop": 15,
+          "no_fill": 87,
           "pending": 0,
-          "none": 38,
-          "r_mean": -0.305,
-          "n_r": 56
+          "none": 37,
+          "r_mean": -0.301,
+          "n_r": 53
         },
         "direction_all": {
-          "win": 61,
-          "loss": 56,
-          "flat": 66,
-          "n": 183,
-          "win_rate": 33.3,
+          "win": 58,
+          "loss": 55,
+          "flat": 67,
+          "n": 180,
+          "win_rate": 32.2,
           "loss_rate": 30.6,
-          "flat_rate": 36.1,
-          "win_rate_non_flat": 52.1,
+          "flat_rate": 37.2,
+          "win_rate_non_flat": 51.3,
           "win_ci95": [
-            26.9,
-            40.4
+            25.8,
+            39.4
           ],
           "sample_insufficient": false,
           "baselines": {
             "always_long": {
-              "win": 62,
-              "loss": 55,
-              "flat": 66,
-              "n": 183,
-              "win_rate": 33.9,
-              "loss_rate": 30.1,
-              "flat_rate": 36.1,
-              "win_rate_non_flat": 53.0,
+              "win": 59,
+              "loss": 54,
+              "flat": 67,
+              "n": 180,
+              "win_rate": 32.8,
+              "loss_rate": 30.0,
+              "flat_rate": 37.2,
+              "win_rate_non_flat": 52.2,
               "win_ci95": [
-                27.4,
-                41.0
+                26.3,
+                39.9
               ],
               "sample_insufficient": false
             },
             "previous_direction": {
-              "win": 59,
-              "loss": 58,
-              "flat": 65,
-              "n": 182,
-              "win_rate": 32.4,
-              "loss_rate": 31.9,
-              "flat_rate": 35.7,
+              "win": 57,
+              "loss": 56,
+              "flat": 66,
+              "n": 179,
+              "win_rate": 31.8,
+              "loss_rate": 31.3,
+              "flat_rate": 36.9,
               "win_rate_non_flat": 50.4,
               "win_ci95": [
-                26.0,
-                39.5
+                25.5,
+                39.0
               ],
               "sample_insufficient": false
             },
             "random": {
-              "win": 58.5,
-              "loss": 58.5,
-              "flat": 66,
-              "n": 183.0,
-              "win_rate": 32.0,
-              "loss_rate": 32.0,
-              "flat_rate": 36.1,
+              "win": 56.5,
+              "loss": 56.5,
+              "flat": 67,
+              "n": 180.0,
+              "win_rate": 31.4,
+              "loss_rate": 31.4,
+              "flat_rate": 37.2,
               "win_rate_non_flat": 50.0,
               "win_ci95": [
-                25.6,
-                39.0
+                25.1,
+                38.5
               ],
               "sample_insufficient": false
             }
           },
           "non_overlap": {
-            "win": 25,
-            "loss": 22,
-            "flat": 27,
-            "n": 74,
-            "win_rate": 33.8,
-            "loss_rate": 29.7,
-            "flat_rate": 36.5,
-            "win_rate_non_flat": 53.2,
+            "win": 24,
+            "loss": 21,
+            "flat": 28,
+            "n": 73,
+            "win_rate": 32.9,
+            "loss_rate": 28.8,
+            "flat_rate": 38.4,
+            "win_rate_non_flat": 53.3,
             "win_ci95": [
-              24.0,
-              45.1
+              23.2,
+              44.3
             ],
             "sample_insufficient": false,
             "baselines": {
               "always_long": {
-                "win": 25,
-                "loss": 22,
-                "flat": 27,
-                "n": 74,
-                "win_rate": 33.8,
-                "loss_rate": 29.7,
-                "flat_rate": 36.5,
-                "win_rate_non_flat": 53.2,
+                "win": 24,
+                "loss": 21,
+                "flat": 28,
+                "n": 73,
+                "win_rate": 32.9,
+                "loss_rate": 28.8,
+                "flat_rate": 38.4,
+                "win_rate_non_flat": 53.3,
                 "win_ci95": [
-                  24.0,
-                  45.1
+                  23.2,
+                  44.3
                 ],
                 "sample_insufficient": false
               },
               "previous_direction": {
                 "win": 23,
-                "loss": 24,
-                "flat": 26,
-                "n": 73,
-                "win_rate": 31.5,
-                "loss_rate": 32.9,
-                "flat_rate": 35.6,
-                "win_rate_non_flat": 48.9,
+                "loss": 22,
+                "flat": 27,
+                "n": 72,
+                "win_rate": 31.9,
+                "loss_rate": 30.6,
+                "flat_rate": 37.5,
+                "win_rate_non_flat": 51.1,
                 "win_ci95": [
-                  22.0,
-                  42.9
+                  22.3,
+                  43.4
                 ],
                 "sample_insufficient": false
               },
               "random": {
-                "win": 23.5,
-                "loss": 23.5,
-                "flat": 27,
-                "n": 74.0,
-                "win_rate": 31.8,
-                "loss_rate": 31.8,
-                "flat_rate": 36.5,
+                "win": 22.5,
+                "loss": 22.5,
+                "flat": 28,
+                "n": 73.0,
+                "win_rate": 30.8,
+                "loss_rate": 30.8,
+                "flat_rate": 38.4,
                 "win_rate_non_flat": 50.0,
                 "win_ci95": [
-                  22.3,
-                  43.0
+                  21.4,
+                  42.1
                 ],
                 "sample_insufficient": false
               }
             },
             "rule": "greedy_no_overlap_by_asset",
-            "n_calls": 183,
-            "n_eff": 74
+            "n_calls": 180,
+            "n_eff": 73
           }
         },
         "direction_filled": {
-          "win": 6,
-          "loss": 35,
-          "flat": 15,
-          "n": 56,
-          "win_rate": 10.7,
-          "loss_rate": 62.5,
-          "flat_rate": 26.8,
-          "win_rate_non_flat": 14.6,
+          "win": 3,
+          "loss": 34,
+          "flat": 16,
+          "n": 53,
+          "win_rate": 5.7,
+          "loss_rate": 64.2,
+          "flat_rate": 30.2,
+          "win_rate_non_flat": 8.1,
           "win_ci95": [
-            5.0,
-            21.5
+            1.9,
+            15.4
           ],
           "sample_insufficient": false,
           "baselines": {
             "always_long": {
-              "win": 5,
-              "loss": 36,
-              "flat": 15,
-              "n": 56,
-              "win_rate": 8.9,
-              "loss_rate": 64.3,
-              "flat_rate": 26.8,
-              "win_rate_non_flat": 12.2,
+              "win": 2,
+              "loss": 35,
+              "flat": 16,
+              "n": 53,
+              "win_rate": 3.8,
+              "loss_rate": 66.0,
+              "flat_rate": 30.2,
+              "win_rate_non_flat": 5.4,
               "win_ci95": [
-                3.9,
-                19.3
+                1.0,
+                12.8
               ],
               "sample_insufficient": false
             },
             "previous_direction": {
-              "win": 5,
-              "loss": 36,
-              "flat": 15,
-              "n": 56,
-              "win_rate": 8.9,
-              "loss_rate": 64.3,
-              "flat_rate": 26.8,
-              "win_rate_non_flat": 12.2,
+              "win": 2,
+              "loss": 35,
+              "flat": 16,
+              "n": 53,
+              "win_rate": 3.8,
+              "loss_rate": 66.0,
+              "flat_rate": 30.2,
+              "win_rate_non_flat": 5.4,
               "win_ci95": [
-                3.9,
-                19.3
+                1.0,
+                12.8
               ],
               "sample_insufficient": false
             },
             "random": {
-              "win": 20.5,
-              "loss": 20.5,
-              "flat": 15,
-              "n": 56.0,
-              "win_rate": 36.6,
-              "loss_rate": 36.6,
-              "flat_rate": 26.8,
+              "win": 18.5,
+              "loss": 18.5,
+              "flat": 16,
+              "n": 53.0,
+              "win_rate": 34.9,
+              "loss_rate": 34.9,
+              "flat_rate": 30.2,
               "win_rate_non_flat": 50.0,
               "win_ci95": [
-                25.2,
-                49.7
+                23.5,
+                48.4
               ],
               "sample_insufficient": false
             }
           },
           "non_overlap": {
-            "win": 4,
-            "loss": 19,
+            "win": 3,
+            "loss": 18,
             "flat": 9,
-            "n": 32,
-            "win_rate": 12.5,
-            "loss_rate": 59.4,
-            "flat_rate": 28.1,
-            "win_rate_non_flat": 17.4,
+            "n": 30,
+            "win_rate": 10.0,
+            "loss_rate": 60.0,
+            "flat_rate": 30.0,
+            "win_rate_non_flat": 14.3,
             "win_ci95": [
-              5.0,
-              28.1
+              3.5,
+              25.6
             ],
             "sample_insufficient": false,
             "baselines": {
               "always_long": {
-                "win": 3,
-                "loss": 20,
+                "win": 2,
+                "loss": 19,
                 "flat": 9,
-                "n": 32,
-                "win_rate": 9.4,
-                "loss_rate": 62.5,
-                "flat_rate": 28.1,
-                "win_rate_non_flat": 13.0,
+                "n": 30,
+                "win_rate": 6.7,
+                "loss_rate": 63.3,
+                "flat_rate": 30.0,
+                "win_rate_non_flat": 9.5,
                 "win_ci95": [
-                  3.2,
-                  24.2
+                  1.8,
+                  21.3
                 ],
                 "sample_insufficient": false
               },
               "previous_direction": {
-                "win": 3,
-                "loss": 20,
+                "win": 2,
+                "loss": 19,
                 "flat": 9,
-                "n": 32,
-                "win_rate": 9.4,
-                "loss_rate": 62.5,
-                "flat_rate": 28.1,
-                "win_rate_non_flat": 13.0,
+                "n": 30,
+                "win_rate": 6.7,
+                "loss_rate": 63.3,
+                "flat_rate": 30.0,
+                "win_rate_non_flat": 9.5,
                 "win_ci95": [
-                  3.2,
-                  24.2
+                  1.8,
+                  21.3
                 ],
                 "sample_insufficient": false
               },
               "random": {
-                "win": 11.5,
-                "loss": 11.5,
+                "win": 10.5,
+                "loss": 10.5,
                 "flat": 9,
-                "n": 32.0,
-                "win_rate": 35.9,
-                "loss_rate": 35.9,
-                "flat_rate": 28.1,
+                "n": 30.0,
+                "win_rate": 35.0,
+                "loss_rate": 35.0,
+                "flat_rate": 30.0,
                 "win_rate_non_flat": 50.0,
                 "win_ci95": [
-                  21.7,
-                  53.2
+                  20.5,
+                  52.9
                 ],
                 "sample_insufficient": false
               }
             },
             "rule": "greedy_no_overlap_by_asset",
-            "n_calls": 56,
-            "n_eff": 32
+            "n_calls": 53,
+            "n_eff": 30
           }
         }
       },
       "OIL": {
-        "hit": 77,
-        "miss": 123,
-        "skip": 186,
-        "hit_rate": 38.5,
+        "hit": 74,
+        "miss": 122,
+        "skip": 191,
+        "hit_rate": 37.8,
         "execution": {
           "tp1": 2,
           "stop": 28,
-          "no_fill": 77,
+          "no_fill": 74,
           "pending": 0,
           "none": 49,
           "r_mean": -0.186,
           "n_r": 79
         },
         "direction_all": {
-          "win": 77,
-          "loss": 65,
-          "flat": 58,
-          "n": 200,
-          "win_rate": 38.5,
-          "loss_rate": 32.5,
-          "flat_rate": 29.0,
-          "win_rate_non_flat": 54.2,
+          "win": 74,
+          "loss": 66,
+          "flat": 56,
+          "n": 196,
+          "win_rate": 37.8,
+          "loss_rate": 33.7,
+          "flat_rate": 28.6,
+          "win_rate_non_flat": 52.9,
           "win_ci95": [
-            32.0,
-            45.4
+            31.3,
+            44.7
           ],
           "sample_insufficient": false,
           "baselines": {
             "always_long": {
-              "win": 76,
-              "loss": 66,
-              "flat": 58,
-              "n": 200,
-              "win_rate": 38.0,
-              "loss_rate": 33.0,
-              "flat_rate": 29.0,
-              "win_rate_non_flat": 53.5,
+              "win": 73,
+              "loss": 67,
+              "flat": 56,
+              "n": 196,
+              "win_rate": 37.2,
+              "loss_rate": 34.2,
+              "flat_rate": 28.6,
+              "win_rate_non_flat": 52.1,
               "win_ci95": [
-                31.6,
-                44.9
+                30.8,
+                44.2
               ],
               "sample_insufficient": false
             },
             "previous_direction": {
-              "win": 74,
-              "loss": 67,
-              "flat": 58,
-              "n": 199,
-              "win_rate": 37.2,
-              "loss_rate": 33.7,
-              "flat_rate": 29.1,
-              "win_rate_non_flat": 52.5,
+              "win": 71,
+              "loss": 68,
+              "flat": 56,
+              "n": 195,
+              "win_rate": 36.4,
+              "loss_rate": 34.9,
+              "flat_rate": 28.7,
+              "win_rate_non_flat": 51.1,
               "win_ci95": [
-                30.8,
-                44.1
+                30.0,
+                43.4
               ],
               "sample_insufficient": false
             },
             "random": {
-              "win": 71.0,
-              "loss": 71.0,
-              "flat": 58,
-              "n": 200.0,
-              "win_rate": 35.5,
-              "loss_rate": 35.5,
-              "flat_rate": 29.0,
+              "win": 70.0,
+              "loss": 70.0,
+              "flat": 56,
+              "n": 196.0,
+              "win_rate": 35.7,
+              "loss_rate": 35.7,
+              "flat_rate": 28.6,
               "win_rate_non_flat": 50.0,
               "win_ci95": [
-                29.2,
-                42.3
+                29.3,
+                42.6
               ],
               "sample_insufficient": false
             }
           },
           "non_overlap": {
-            "win": 29,
-            "loss": 28,
-            "flat": 25,
-            "n": 82,
-            "win_rate": 35.4,
-            "loss_rate": 34.1,
-            "flat_rate": 30.5,
-            "win_rate_non_flat": 50.9,
+            "win": 28,
+            "loss": 29,
+            "flat": 24,
+            "n": 81,
+            "win_rate": 34.6,
+            "loss_rate": 35.8,
+            "flat_rate": 29.6,
+            "win_rate_non_flat": 49.1,
             "win_ci95": [
-              25.9,
-              46.2
+              25.1,
+              45.4
             ],
             "sample_insufficient": false,
             "baselines": {
               "always_long": {
-                "win": 27,
-                "loss": 30,
-                "flat": 25,
-                "n": 82,
-                "win_rate": 32.9,
-                "loss_rate": 36.6,
-                "flat_rate": 30.5,
-                "win_rate_non_flat": 47.4,
+                "win": 26,
+                "loss": 31,
+                "flat": 24,
+                "n": 81,
+                "win_rate": 32.1,
+                "loss_rate": 38.3,
+                "flat_rate": 29.6,
+                "win_rate_non_flat": 45.6,
                 "win_ci95": [
-                  23.7,
-                  43.7
+                  22.9,
+                  42.9
                 ],
                 "sample_insufficient": false
               },
               "previous_direction": {
-                "win": 25,
-                "loss": 31,
-                "flat": 25,
-                "n": 81,
-                "win_rate": 30.9,
-                "loss_rate": 38.3,
-                "flat_rate": 30.9,
-                "win_rate_non_flat": 44.6,
+                "win": 24,
+                "loss": 32,
+                "flat": 24,
+                "n": 80,
+                "win_rate": 30.0,
+                "loss_rate": 40.0,
+                "flat_rate": 30.0,
+                "win_rate_non_flat": 42.9,
                 "win_ci95": [
-                  21.9,
-                  41.6
+                  21.1,
+                  40.8
                 ],
                 "sample_insufficient": false
               },
               "random": {
                 "win": 28.5,
                 "loss": 28.5,
-                "flat": 25,
-                "n": 82.0,
-                "win_rate": 34.8,
-                "loss_rate": 34.8,
-                "flat_rate": 30.5,
+                "flat": 24,
+                "n": 81.0,
+                "win_rate": 35.2,
+                "loss_rate": 35.2,
+                "flat_rate": 29.6,
                 "win_rate_non_flat": 50.0,
                 "win_ci95": [
-                  25.3,
-                  45.5
+                  25.7,
+                  46.0
                 ],
                 "sample_insufficient": false
               }
             },
             "rule": "greedy_no_overlap_by_asset",
-            "n_calls": 200,
-            "n_eff": 82
+            "n_calls": 196,
+            "n_eff": 81
           }
         },
         "direction_filled": {
@@ -1609,7 +1609,7 @@
       "SOL": {
         "hit": 2,
         "miss": 6,
-        "skip": 99,
+        "skip": 100,
         "hit_rate": 25.0,
         "execution": {
           "tp1": 0,
@@ -1876,278 +1876,278 @@
         }
       },
       "SP500": {
-        "hit": 44,
-        "miss": 139,
-        "skip": 204,
-        "hit_rate": 24.0,
+        "hit": 42,
+        "miss": 137,
+        "skip": 209,
+        "hit_rate": 23.5,
         "execution": {
           "tp1": 0,
           "stop": 12,
-          "no_fill": 112,
+          "no_fill": 109,
           "pending": 0,
-          "none": 35,
-          "r_mean": -0.08,
-          "n_r": 47
+          "none": 34,
+          "r_mean": -0.068,
+          "n_r": 46
         },
         "direction_all": {
-          "win": 44,
-          "loss": 35,
-          "flat": 104,
-          "n": 183,
-          "win_rate": 24.0,
-          "loss_rate": 19.1,
-          "flat_rate": 56.8,
-          "win_rate_non_flat": 55.7,
+          "win": 42,
+          "loss": 34,
+          "flat": 103,
+          "n": 179,
+          "win_rate": 23.5,
+          "loss_rate": 19.0,
+          "flat_rate": 57.5,
+          "win_rate_non_flat": 55.3,
           "win_ci95": [
-            18.4,
-            30.7
+            17.9,
+            30.2
           ],
           "sample_insufficient": false,
           "baselines": {
             "always_long": {
-              "win": 44,
-              "loss": 35,
-              "flat": 104,
-              "n": 183,
-              "win_rate": 24.0,
-              "loss_rate": 19.1,
-              "flat_rate": 56.8,
-              "win_rate_non_flat": 55.7,
+              "win": 42,
+              "loss": 34,
+              "flat": 103,
+              "n": 179,
+              "win_rate": 23.5,
+              "loss_rate": 19.0,
+              "flat_rate": 57.5,
+              "win_rate_non_flat": 55.3,
               "win_ci95": [
-                18.4,
-                30.7
+                17.9,
+                30.2
               ],
               "sample_insufficient": false
             },
             "previous_direction": {
-              "win": 44,
-              "loss": 35,
-              "flat": 103,
-              "n": 182,
-              "win_rate": 24.2,
-              "loss_rate": 19.2,
-              "flat_rate": 56.6,
-              "win_rate_non_flat": 55.7,
+              "win": 42,
+              "loss": 34,
+              "flat": 102,
+              "n": 178,
+              "win_rate": 23.6,
+              "loss_rate": 19.1,
+              "flat_rate": 57.3,
+              "win_rate_non_flat": 55.3,
               "win_ci95": [
-                18.5,
-                30.9
+                18.0,
+                30.3
               ],
               "sample_insufficient": false
             },
             "random": {
-              "win": 39.5,
-              "loss": 39.5,
-              "flat": 104,
-              "n": 183.0,
-              "win_rate": 21.6,
-              "loss_rate": 21.6,
-              "flat_rate": 56.8,
+              "win": 38.0,
+              "loss": 38.0,
+              "flat": 103,
+              "n": 179.0,
+              "win_rate": 21.2,
+              "loss_rate": 21.2,
+              "flat_rate": 57.5,
               "win_rate_non_flat": 50.0,
               "win_ci95": [
-                16.2,
-                28.1
+                15.9,
+                27.8
               ],
               "sample_insufficient": false
             }
           },
           "non_overlap": {
-            "win": 20,
-            "loss": 15,
-            "flat": 36,
-            "n": 71,
-            "win_rate": 28.2,
-            "loss_rate": 21.1,
-            "flat_rate": 50.7,
-            "win_rate_non_flat": 57.1,
+            "win": 18,
+            "loss": 14,
+            "flat": 38,
+            "n": 70,
+            "win_rate": 25.7,
+            "loss_rate": 20.0,
+            "flat_rate": 54.3,
+            "win_rate_non_flat": 56.2,
             "win_ci95": [
-              19.0,
-              39.5
+              16.9,
+              37.0
             ],
             "sample_insufficient": false,
             "baselines": {
               "always_long": {
-                "win": 20,
-                "loss": 15,
-                "flat": 36,
-                "n": 71,
-                "win_rate": 28.2,
-                "loss_rate": 21.1,
-                "flat_rate": 50.7,
-                "win_rate_non_flat": 57.1,
+                "win": 18,
+                "loss": 14,
+                "flat": 38,
+                "n": 70,
+                "win_rate": 25.7,
+                "loss_rate": 20.0,
+                "flat_rate": 54.3,
+                "win_rate_non_flat": 56.2,
                 "win_ci95": [
-                  19.0,
-                  39.5
+                  16.9,
+                  37.0
                 ],
                 "sample_insufficient": false
               },
               "previous_direction": {
-                "win": 20,
-                "loss": 15,
-                "flat": 35,
-                "n": 70,
-                "win_rate": 28.6,
-                "loss_rate": 21.4,
-                "flat_rate": 50.0,
-                "win_rate_non_flat": 57.1,
+                "win": 18,
+                "loss": 14,
+                "flat": 37,
+                "n": 69,
+                "win_rate": 26.1,
+                "loss_rate": 20.3,
+                "flat_rate": 53.6,
+                "win_rate_non_flat": 56.2,
                 "win_ci95": [
-                  19.3,
-                  40.1
+                  17.2,
+                  37.5
                 ],
                 "sample_insufficient": false
               },
               "random": {
-                "win": 17.5,
-                "loss": 17.5,
-                "flat": 36,
-                "n": 71.0,
-                "win_rate": 24.6,
-                "loss_rate": 24.6,
-                "flat_rate": 50.7,
+                "win": 16.0,
+                "loss": 16.0,
+                "flat": 38,
+                "n": 70.0,
+                "win_rate": 22.9,
+                "loss_rate": 22.9,
+                "flat_rate": 54.3,
                 "win_rate_non_flat": 50.0,
                 "win_ci95": [
-                  16.1,
-                  35.8
+                  14.6,
+                  34.0
                 ],
                 "sample_insufficient": false
               }
             },
             "rule": "greedy_no_overlap_by_asset",
-            "n_calls": 183,
-            "n_eff": 71
+            "n_calls": 179,
+            "n_eff": 70
           }
         },
         "direction_filled": {
           "win": 3,
-          "loss": 24,
+          "loss": 23,
           "flat": 20,
-          "n": 47,
-          "win_rate": 6.4,
-          "loss_rate": 51.1,
-          "flat_rate": 42.6,
-          "win_rate_non_flat": 11.1,
+          "n": 46,
+          "win_rate": 6.5,
+          "loss_rate": 50.0,
+          "flat_rate": 43.5,
+          "win_rate_non_flat": 11.5,
           "win_ci95": [
             2.2,
-            17.2
+            17.5
           ],
           "sample_insufficient": false,
           "baselines": {
             "always_long": {
               "win": 3,
-              "loss": 24,
+              "loss": 23,
               "flat": 20,
-              "n": 47,
-              "win_rate": 6.4,
-              "loss_rate": 51.1,
-              "flat_rate": 42.6,
-              "win_rate_non_flat": 11.1,
+              "n": 46,
+              "win_rate": 6.5,
+              "loss_rate": 50.0,
+              "flat_rate": 43.5,
+              "win_rate_non_flat": 11.5,
               "win_ci95": [
                 2.2,
-                17.2
+                17.5
               ],
               "sample_insufficient": false
             },
             "previous_direction": {
               "win": 2,
-              "loss": 25,
+              "loss": 24,
               "flat": 20,
-              "n": 47,
+              "n": 46,
               "win_rate": 4.3,
-              "loss_rate": 53.2,
-              "flat_rate": 42.6,
-              "win_rate_non_flat": 7.4,
+              "loss_rate": 52.2,
+              "flat_rate": 43.5,
+              "win_rate_non_flat": 7.7,
               "win_ci95": [
                 1.2,
-                14.2
+                14.5
               ],
               "sample_insufficient": false
             },
             "random": {
-              "win": 13.5,
-              "loss": 13.5,
+              "win": 13.0,
+              "loss": 13.0,
               "flat": 20,
-              "n": 47.0,
-              "win_rate": 28.7,
-              "loss_rate": 28.7,
-              "flat_rate": 42.6,
+              "n": 46.0,
+              "win_rate": 28.3,
+              "loss_rate": 28.3,
+              "flat_rate": 43.5,
               "win_rate_non_flat": 50.0,
               "win_ci95": [
-                17.8,
-                42.9
+                17.3,
+                42.5
               ],
               "sample_insufficient": false
             }
           },
           "non_overlap": {
             "win": 2,
-            "loss": 13,
+            "loss": 12,
             "flat": 14,
-            "n": 29,
-            "win_rate": 6.9,
-            "loss_rate": 44.8,
-            "flat_rate": 48.3,
-            "win_rate_non_flat": 13.3,
+            "n": 28,
+            "win_rate": 7.1,
+            "loss_rate": 42.9,
+            "flat_rate": 50.0,
+            "win_rate_non_flat": 14.3,
             "win_ci95": [
-              1.9,
-              22.0
+              2.0,
+              22.6
             ],
             "sample_insufficient": true,
             "baselines": {
               "always_long": {
                 "win": 2,
-                "loss": 13,
+                "loss": 12,
                 "flat": 14,
-                "n": 29,
-                "win_rate": 6.9,
-                "loss_rate": 44.8,
-                "flat_rate": 48.3,
-                "win_rate_non_flat": 13.3,
+                "n": 28,
+                "win_rate": 7.1,
+                "loss_rate": 42.9,
+                "flat_rate": 50.0,
+                "win_rate_non_flat": 14.3,
                 "win_ci95": [
-                  1.9,
-                  22.0
+                  2.0,
+                  22.6
                 ],
                 "sample_insufficient": true
               },
               "previous_direction": {
                 "win": 1,
-                "loss": 14,
+                "loss": 13,
                 "flat": 14,
-                "n": 29,
-                "win_rate": 3.4,
-                "loss_rate": 48.3,
-                "flat_rate": 48.3,
-                "win_rate_non_flat": 6.7,
+                "n": 28,
+                "win_rate": 3.6,
+                "loss_rate": 46.4,
+                "flat_rate": 50.0,
+                "win_rate_non_flat": 7.1,
                 "win_ci95": [
                   0.6,
-                  17.2
+                  17.7
                 ],
                 "sample_insufficient": true
               },
               "random": {
-                "win": 7.5,
-                "loss": 7.5,
+                "win": 7.0,
+                "loss": 7.0,
                 "flat": 14,
-                "n": 29.0,
-                "win_rate": 25.9,
-                "loss_rate": 25.9,
-                "flat_rate": 48.3,
+                "n": 28.0,
+                "win_rate": 25.0,
+                "loss_rate": 25.0,
+                "flat_rate": 50.0,
                 "win_rate_non_flat": 50.0,
                 "win_ci95": [
-                  13.4,
-                  43.9
+                  12.7,
+                  43.4
                 ],
                 "sample_insufficient": true
               }
             },
             "rule": "greedy_no_overlap_by_asset",
-            "n_calls": 47,
-            "n_eff": 29
+            "n_calls": 46,
+            "n_eff": 28
           }
         }
       },
       "SILVER": {
         "hit": 3,
         "miss": 8,
-        "skip": 93,
+        "skip": 94,
         "hit_rate": 27.3,
         "execution": {
           "tp1": 1,
@@ -2155,7 +2155,7 @@
           "no_fill": 2,
           "pending": 0,
           "none": 3,
-          "r_mean": 0.082,
+          "r_mean": 0.095,
           "n_r": 4
         },
         "direction_all": {
@@ -2416,7 +2416,7 @@
       "DXY": {
         "hit": 0,
         "miss": 1,
-        "skip": 369,
+        "skip": 370,
         "hit_rate": 0.0,
         "direction_all": {
           "win": 0,
@@ -2646,7 +2646,7 @@
       "US10Y": {
         "hit": 0,
         "miss": 1,
-        "skip": 369,
+        "skip": 370,
         "hit_rate": 0.0,
         "direction_all": {
           "win": 0,
@@ -2876,7 +2876,7 @@
       "VIX": {
         "hit": 0,
         "miss": 2,
-        "skip": 368,
+        "skip": 369,
         "hit_rate": 0.0,
         "direction_all": {
           "win": 0,
@@ -3112,7 +3112,7 @@
       "US02Y": {
         "hit": 0,
         "miss": 0,
-        "skip": 91,
+        "skip": 92,
         "hit_rate": null,
         "direction_all": {
           "win": 0,
@@ -3324,7 +3324,7 @@
       "BRENT": {
         "hit": 0,
         "miss": 0,
-        "skip": 53,
+        "skip": 54,
         "hit_rate": null,
         "direction_all": {
           "win": 0,
@@ -3536,7 +3536,7 @@
       "DOW": {
         "hit": 0,
         "miss": 0,
-        "skip": 53,
+        "skip": 54,
         "hit_rate": null,
         "direction_all": {
           "win": 0,
@@ -3748,7 +3748,7 @@
       "XRP": {
         "hit": 0,
         "miss": 0,
-        "skip": 53,
+        "skip": 54,
         "hit_rate": null,
         "direction_all": {
           "win": 0,
@@ -3972,10 +3972,10 @@
         "hit_rate": 60.0
       },
       "v1.4": {
-        "hit": 214,
-        "miss": 522,
-        "skip": 1640,
-        "hit_rate": 29.1
+        "hit": 206,
+        "miss": 519,
+        "skip": 1651,
+        "hit_rate": 28.4
       },
       "v1.5": {
         "hit": 10,
@@ -3986,16 +3986,16 @@
       "v2.0": {
         "hit": 0,
         "miss": 0,
-        "skip": 795,
+        "skip": 810,
         "hit_rate": null
       }
     },
     "by_session": {
       "unknown": {
-        "hit": 234,
-        "miss": 558,
-        "skip": 1702,
-        "hit_rate": 29.5
+        "hit": 226,
+        "miss": 555,
+        "skip": 1713,
+        "hit_rate": 28.9
       },
       "ny": {
         "hit": 5,
@@ -4012,28 +4012,28 @@
       "londres": {
         "hit": 4,
         "miss": 10,
-        "skip": 409,
+        "skip": 424,
         "hit_rate": 28.6
       }
     },
     "by_decision": {
       "LONG": {
-        "hit": 177,
-        "miss": 425,
-        "skip": 13,
-        "hit_rate": 29.4
+        "hit": 169,
+        "miss": 423,
+        "skip": 23,
+        "hit_rate": 28.5
       },
       "WAIT": {
         "hit": 0,
         "miss": 0,
-        "skip": 2011,
+        "skip": 2020,
         "hit_rate": null
       },
       "SHORT": {
         "hit": 68,
-        "miss": 154,
-        "skip": 3,
-        "hit_rate": 30.6
+        "miss": 153,
+        "skip": 4,
+        "hit_rate": 30.8
       },
       "UNKNOWN": {
         "hit": 0,
@@ -4044,16 +4044,16 @@
       "NO TRADE": {
         "hit": 0,
         "miss": 0,
-        "skip": 508,
+        "skip": 514,
         "hit_rate": null
       }
     },
     "by_probability": {
       "n/d": {
-        "hit": 226,
-        "miss": 551,
-        "skip": 2700,
-        "hit_rate": 29.1
+        "hit": 218,
+        "miss": 548,
+        "skip": 2726,
+        "hit_rate": 28.5
       },
       "50-60%": {
         "hit": 3,
@@ -4076,27 +4076,27 @@
     },
     "by_confidence": {
       "n/d": {
-        "hit": 224,
-        "miss": 549,
-        "skip": 1946,
-        "hit_rate": 29.0
+        "hit": 216,
+        "miss": 546,
+        "skip": 1962,
+        "hit_rate": 28.3
       },
       "50-60": {
         "hit": 1,
         "miss": 0,
-        "skip": 304,
+        "skip": 305,
         "hit_rate": 100.0
       },
       "60-70": {
         "hit": 4,
         "miss": 4,
-        "skip": 304,
+        "skip": 308,
         "hit_rate": 50.0
       },
       ">=70": {
         "hit": 16,
         "miss": 26,
-        "skip": 170,
+        "skip": 175,
         "hit_rate": 38.1
       },
       "<50": {
@@ -4108,33 +4108,33 @@
     },
     "by_quality": {
       "n/d": {
-        "hit": 222,
-        "miss": 547,
-        "skip": 1634,
-        "hit_rate": 28.9
+        "hit": 214,
+        "miss": 544,
+        "skip": 1645,
+        "hit_rate": 28.2
       },
       "NO TRADE": {
         "hit": 0,
         "miss": 0,
-        "skip": 694,
+        "skip": 700,
         "hit_rate": null
       },
       "C": {
         "hit": 2,
         "miss": 0,
-        "skip": 265,
+        "skip": 269,
         "hit_rate": 100.0
       },
       "B": {
         "hit": 10,
         "miss": 21,
-        "skip": 129,
+        "skip": 132,
         "hit_rate": 32.3
       },
       "A": {
         "hit": 9,
         "miss": 7,
-        "skip": 51,
+        "skip": 53,
         "hit_rate": 56.2
       },
       "A-": {
@@ -4170,27 +4170,27 @@
     },
     "by_setup_score": {
       "n/d": {
-        "hit": 245,
-        "miss": 579,
-        "skip": 2248,
-        "hit_rate": 29.7
+        "hit": 237,
+        "miss": 576,
+        "skip": 2264,
+        "hit_rate": 29.2
       },
       "<70 (descartar)": {
         "hit": 0,
         "miss": 0,
-        "skip": 429,
+        "skip": 434,
         "hit_rate": null
       },
       "70-74 (B)": {
         "hit": 0,
         "miss": 0,
-        "skip": 65,
+        "skip": 68,
         "hit_rate": null
       },
       "75-84 (A)": {
         "hit": 0,
         "miss": 0,
-        "skip": 40,
+        "skip": 42,
         "hit_rate": null
       },
       "85-100 (A+)": {
@@ -4202,10 +4202,10 @@
     },
     "by_risk_atr": {
       "n/d": {
-        "hit": 234,
-        "miss": 563,
-        "skip": 2710,
-        "hit_rate": 29.4
+        "hit": 226,
+        "miss": 560,
+        "skip": 2734,
+        "hit_rate": 28.8
       },
       "0.8-1.5 ATR": {
         "hit": 4,
@@ -4222,45 +4222,45 @@
       "<0.8 ATR": {
         "hit": 7,
         "miss": 6,
-        "skip": 72,
+        "skip": 74,
         "hit_rate": 53.8
       }
     },
     "by_bias": {
       "n/d": {
-        "hit": 234,
-        "miss": 558,
-        "skip": 1922,
-        "hit_rate": 29.5
+        "hit": 226,
+        "miss": 555,
+        "skip": 1937,
+        "hit_rate": 28.9
       },
       "neutral (-25..25)": {
         "hit": 0,
         "miss": 0,
-        "skip": 338,
+        "skip": 343,
         "hit_rate": null
       },
       "alcista (>25)": {
         "hit": 8,
         "miss": 15,
-        "skip": 186,
+        "skip": 188,
         "hit_rate": 34.8
       },
       "bajista (<-25)": {
         "hit": 3,
         "miss": 6,
-        "skip": 343,
+        "skip": 347,
         "hit_rate": 33.3
       }
     },
     "execution": {
       "tp1": 4,
-      "stop": 84,
-      "no_fill": 386,
+      "stop": 82,
+      "no_fill": 381,
       "pending": 0,
-      "none": 191,
-      "r_sum": -53.69,
-      "r_mean": -0.192,
-      "n_r": 279,
+      "none": 189,
+      "r_sum": -51.81,
+      "r_mean": -0.188,
+      "n_r": 275,
       "by_bar_interval": {
         "15m": {
           "tp1": 0,
@@ -4274,13 +4274,13 @@
         },
         "1h": {
           "tp1": 4,
-          "stop": 64,
-          "no_fill": 343,
+          "stop": 62,
+          "no_fill": 338,
           "pending": 0,
-          "none": 163,
-          "r_sum": -33.8,
-          "r_mean": -0.146,
-          "n_r": 231
+          "none": 161,
+          "r_sum": -31.92,
+          "r_mean": -0.141,
+          "n_r": 227
         }
       }
     },
@@ -4860,11 +4860,11 @@
         }
       },
       "10": {
-        "rows": 3613,
+        "rows": 3628,
         "overall": {
-          "hit": 245,
-          "miss": 579,
-          "skip": 2789,
+          "hit": 237,
+          "miss": 576,
+          "skip": 2815,
           "calibration": {
             "probability": 47.4,
             "actual": 40.4,
@@ -4873,277 +4873,277 @@
             "n_hits": 19,
             "n_misses": 28
           },
-          "hit_rate": 29.7
+          "hit_rate": 29.2
         },
         "bias": {
-          "hit": 1014,
-          "miss": 2249,
-          "skip": 350,
-          "hit_rate": 31.1
+          "hit": 995,
+          "miss": 2248,
+          "skip": 385,
+          "hit_rate": 30.7
         },
         "direction_all": {
-          "win": 245,
-          "loss": 244,
-          "flat": 335,
-          "n": 824,
-          "win_rate": 29.7,
-          "loss_rate": 29.6,
-          "flat_rate": 40.7,
-          "win_rate_non_flat": 50.1,
+          "win": 237,
+          "loss": 243,
+          "flat": 333,
+          "n": 813,
+          "win_rate": 29.2,
+          "loss_rate": 29.9,
+          "flat_rate": 41.0,
+          "win_rate_non_flat": 49.4,
           "win_ci95": [
-            26.7,
-            32.9
+            26.1,
+            32.4
           ],
           "sample_insufficient": false,
           "baselines": {
             "always_long": {
-              "win": 253,
-              "loss": 236,
-              "flat": 335,
-              "n": 824,
-              "win_rate": 30.7,
-              "loss_rate": 28.6,
-              "flat_rate": 40.7,
-              "win_rate_non_flat": 51.7,
+              "win": 245,
+              "loss": 235,
+              "flat": 333,
+              "n": 813,
+              "win_rate": 30.1,
+              "loss_rate": 28.9,
+              "flat_rate": 41.0,
+              "win_rate_non_flat": 51.0,
               "win_ci95": [
-                27.7,
-                33.9
+                27.1,
+                33.4
               ],
               "sample_insufficient": false
             },
             "previous_direction": {
-              "win": 240,
-              "loss": 245,
-              "flat": 328,
-              "n": 813,
+              "win": 233,
+              "loss": 243,
+              "flat": 326,
+              "n": 802,
+              "win_rate": 29.1,
+              "loss_rate": 30.3,
+              "flat_rate": 40.6,
+              "win_rate_non_flat": 48.9,
+              "win_ci95": [
+                26.0,
+                32.3
+              ],
+              "sample_insufficient": false
+            },
+            "random": {
+              "win": 240.0,
+              "loss": 240.0,
+              "flat": 333,
+              "n": 813.0,
               "win_rate": 29.5,
-              "loss_rate": 30.1,
-              "flat_rate": 40.3,
-              "win_rate_non_flat": 49.5,
+              "loss_rate": 29.5,
+              "flat_rate": 41.0,
+              "win_rate_non_flat": 50.0,
               "win_ci95": [
                 26.5,
                 32.7
               ],
               "sample_insufficient": false
-            },
-            "random": {
-              "win": 244.5,
-              "loss": 244.5,
-              "flat": 335,
-              "n": 824.0,
-              "win_rate": 29.7,
-              "loss_rate": 29.7,
-              "flat_rate": 40.7,
-              "win_rate_non_flat": 50.0,
-              "win_ci95": [
-                26.7,
-                32.9
-              ],
-              "sample_insufficient": false
             }
           },
           "non_overlap": {
-            "win": 104,
-            "loss": 104,
-            "flat": 145,
-            "n": 353,
-            "win_rate": 29.5,
-            "loss_rate": 29.5,
-            "flat_rate": 41.1,
-            "win_rate_non_flat": 50.0,
+            "win": 100,
+            "loss": 103,
+            "flat": 147,
+            "n": 350,
+            "win_rate": 28.6,
+            "loss_rate": 29.4,
+            "flat_rate": 42.0,
+            "win_rate_non_flat": 49.3,
             "win_ci95": [
-              24.9,
-              34.4
+              24.1,
+              33.5
             ],
             "sample_insufficient": false,
             "baselines": {
               "always_long": {
-                "win": 103,
-                "loss": 105,
-                "flat": 145,
-                "n": 353,
-                "win_rate": 29.2,
+                "win": 99,
+                "loss": 104,
+                "flat": 147,
+                "n": 350,
+                "win_rate": 28.3,
                 "loss_rate": 29.7,
-                "flat_rate": 41.1,
-                "win_rate_non_flat": 49.5,
+                "flat_rate": 42.0,
+                "win_rate_non_flat": 48.8,
                 "win_ci95": [
-                  24.7,
-                  34.1
+                  23.8,
+                  33.2
                 ],
                 "sample_insufficient": false
               },
               "previous_direction": {
-                "win": 96,
-                "loss": 108,
-                "flat": 138,
-                "n": 342,
-                "win_rate": 28.1,
-                "loss_rate": 31.6,
-                "flat_rate": 40.4,
-                "win_rate_non_flat": 47.1,
+                "win": 93,
+                "loss": 106,
+                "flat": 140,
+                "n": 339,
+                "win_rate": 27.4,
+                "loss_rate": 31.3,
+                "flat_rate": 41.3,
+                "win_rate_non_flat": 46.7,
                 "win_ci95": [
-                  23.6,
-                  33.1
+                  23.0,
+                  32.4
                 ],
                 "sample_insufficient": false
               },
               "random": {
-                "win": 104.0,
-                "loss": 104.0,
-                "flat": 145,
-                "n": 353.0,
-                "win_rate": 29.5,
-                "loss_rate": 29.5,
-                "flat_rate": 41.1,
+                "win": 101.5,
+                "loss": 101.5,
+                "flat": 147,
+                "n": 350.0,
+                "win_rate": 29.0,
+                "loss_rate": 29.0,
+                "flat_rate": 42.0,
                 "win_rate_non_flat": 50.0,
                 "win_ci95": [
-                  24.9,
-                  34.4
+                  24.5,
+                  34.0
                 ],
                 "sample_insufficient": false
               }
             },
             "rule": "union_greedy_no_overlap_by_asset",
-            "n_calls": 824,
-            "n_eff": 353
+            "n_calls": 813,
+            "n_eff": 350
           }
         },
         "direction_filled": {
-          "win": 61,
-          "loss": 126,
-          "flat": 92,
-          "n": 279,
-          "win_rate": 21.9,
-          "loss_rate": 45.2,
-          "flat_rate": 33.0,
-          "win_rate_non_flat": 32.6,
+          "win": 58,
+          "loss": 124,
+          "flat": 93,
+          "n": 275,
+          "win_rate": 21.1,
+          "loss_rate": 45.1,
+          "flat_rate": 33.8,
+          "win_rate_non_flat": 31.9,
           "win_ci95": [
-            17.4,
-            27.1
+            16.7,
+            26.3
           ],
           "sample_insufficient": false,
           "baselines": {
             "always_long": {
-              "win": 42,
-              "loss": 145,
-              "flat": 92,
-              "n": 279,
-              "win_rate": 15.1,
+              "win": 39,
+              "loss": 143,
+              "flat": 93,
+              "n": 275,
+              "win_rate": 14.2,
               "loss_rate": 52.0,
-              "flat_rate": 33.0,
-              "win_rate_non_flat": 22.5,
+              "flat_rate": 33.8,
+              "win_rate_non_flat": 21.4,
               "win_ci95": [
-                11.3,
-                19.7
+                10.6,
+                18.8
               ],
               "sample_insufficient": false
             },
             "previous_direction": {
-              "win": 60,
-              "loss": 127,
-              "flat": 90,
-              "n": 277,
-              "win_rate": 21.7,
+              "win": 57,
+              "loss": 125,
+              "flat": 91,
+              "n": 273,
+              "win_rate": 20.9,
               "loss_rate": 45.8,
-              "flat_rate": 32.5,
-              "win_rate_non_flat": 32.1,
+              "flat_rate": 33.3,
+              "win_rate_non_flat": 31.3,
               "win_ci95": [
-                17.2,
-                26.9
+                16.5,
+                26.1
               ],
               "sample_insufficient": false
             },
             "random": {
-              "win": 93.5,
-              "loss": 93.5,
-              "flat": 92,
-              "n": 279.0,
-              "win_rate": 33.5,
-              "loss_rate": 33.5,
-              "flat_rate": 33.0,
+              "win": 91.0,
+              "loss": 91.0,
+              "flat": 93,
+              "n": 275.0,
+              "win_rate": 33.1,
+              "loss_rate": 33.1,
+              "flat_rate": 33.8,
               "win_rate_non_flat": 50.0,
               "win_ci95": [
-                28.2,
-                39.2
+                27.8,
+                38.9
               ],
               "sample_insufficient": false
             }
           },
           "non_overlap": {
-            "win": 32,
-            "loss": 68,
+            "win": 31,
+            "loss": 66,
             "flat": 60,
-            "n": 160,
-            "win_rate": 20.0,
-            "loss_rate": 42.5,
-            "flat_rate": 37.5,
+            "n": 157,
+            "win_rate": 19.7,
+            "loss_rate": 42.0,
+            "flat_rate": 38.2,
             "win_rate_non_flat": 32.0,
             "win_ci95": [
-              14.5,
-              26.9
+              14.3,
+              26.7
             ],
             "sample_insufficient": false,
             "baselines": {
               "always_long": {
-                "win": 19,
-                "loss": 81,
+                "win": 18,
+                "loss": 79,
                 "flat": 60,
-                "n": 160,
-                "win_rate": 11.9,
-                "loss_rate": 50.6,
-                "flat_rate": 37.5,
-                "win_rate_non_flat": 19.0,
+                "n": 157,
+                "win_rate": 11.5,
+                "loss_rate": 50.3,
+                "flat_rate": 38.2,
+                "win_rate_non_flat": 18.6,
                 "win_ci95": [
-                  7.7,
-                  17.8
+                  7.4,
+                  17.4
                 ],
                 "sample_insufficient": false
               },
               "previous_direction": {
-                "win": 31,
-                "loss": 69,
+                "win": 30,
+                "loss": 67,
                 "flat": 58,
-                "n": 158,
-                "win_rate": 19.6,
-                "loss_rate": 43.7,
-                "flat_rate": 36.7,
-                "win_rate_non_flat": 31.0,
+                "n": 155,
+                "win_rate": 19.4,
+                "loss_rate": 43.2,
+                "flat_rate": 37.4,
+                "win_rate_non_flat": 30.9,
                 "win_ci95": [
-                  14.2,
-                  26.5
+                  13.9,
+                  26.3
                 ],
                 "sample_insufficient": false
               },
               "random": {
-                "win": 50.0,
-                "loss": 50.0,
+                "win": 48.5,
+                "loss": 48.5,
                 "flat": 60,
-                "n": 160.0,
-                "win_rate": 31.2,
-                "loss_rate": 31.2,
-                "flat_rate": 37.5,
+                "n": 157.0,
+                "win_rate": 30.9,
+                "loss_rate": 30.9,
+                "flat_rate": 38.2,
                 "win_rate_non_flat": 50.0,
                 "win_ci95": [
-                  24.6,
-                  38.8
+                  24.2,
+                  38.5
                 ],
                 "sample_insufficient": false
               }
             },
             "rule": "union_greedy_no_overlap_by_asset",
-            "n_calls": 279,
-            "n_eff": 160
+            "n_calls": 275,
+            "n_eff": 157
           }
         },
         "execution": {
           "tp1": 4,
-          "stop": 84,
-          "no_fill": 386,
+          "stop": 82,
+          "no_fill": 381,
           "pending": 0,
-          "none": 191,
-          "r_sum": -53.69,
-          "r_mean": -0.192,
-          "n_r": 279,
+          "none": 189,
+          "r_sum": -51.81,
+          "r_mean": -0.188,
+          "n_r": 275,
           "by_bar_interval": {
             "15m": {
               "tp1": 0,
@@ -5157,13 +5157,13 @@
             },
             "1h": {
               "tp1": 4,
-              "stop": 64,
-              "no_fill": 343,
+              "stop": 62,
+              "no_fill": 338,
               "pending": 0,
-              "none": 163,
-              "r_sum": -33.8,
-              "r_mean": -0.146,
-              "n_r": 231
+              "none": 161,
+              "r_sum": -31.92,
+              "r_mean": -0.141,
+              "n_r": 227
             }
           }
         }
